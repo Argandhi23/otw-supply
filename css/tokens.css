@@ -1,0 +1,188 @@
+/* ==========================================================================
+   OTW Supply — Design Tokens (Warm Agribisnis & Operasional Modern)
+   PT. OTW Maju Bersama × Jaringan Mitra UMKM Tahu Go! Surabaya
+   ========================================================================== */
+
+:root {
+  /* Surfaces */
+  --bg: #F6F3EC;
+  --bg-subtle: #EFECE3;
+  --surface: #FFFFFF;
+  --surface-muted: #FAF8F3;
+  --surface-hover: #F5F2EA;
+  --sidebar-bg: #EFECE3;
+
+  /* Ink */
+  --ink-950: #161412;
+  --ink-900: #1C1917;
+  --ink-700: #44403C;
+  --ink-600: #57534E;
+  --ink-500: #78716C;
+  --ink-400: #A8A29E;
+
+  /* Borders */
+  --border: #E5DFD3;
+  --border-strong: #D4CBB9;
+  --border-subtle: #EEE9DF;
+
+  /* Brand Identity */
+  --brand-gold: #C2740A;
+  --brand-gold-hover: #A66106;
+  --brand-gold-soft: #FEF4E2;
+  --brand-gold-border: #F4D297;
+
+  --brand-green: #1B5E3A;
+  --brand-green-hover: #14492C;
+  --brand-green-soft: #E8F4EC;
+  --brand-green-border: #B4DAC2;
+
+  /* Active Portal Accent (overridden by body[data-portal]) */
+  --accent: var(--brand-green);
+  --accent-hover: var(--brand-green-hover);
+  --accent-soft: var(--brand-green-soft);
+  --accent-border: var(--brand-green-border);
+
+  /* Semantic Status */
+  --safe-fg: #166534;
+  --safe-bg: #ECFDF3;
+  --safe-border: #B7E4C7;
+
+  --info-fg: #1E40AF;
+  --info-bg: #EFF6FF;
+  --info-border: #BFDBFE;
+
+  --warn-fg: #A15C07;
+  --warn-bg: #FFFBEB;
+  --warn-border: #FDE08D;
+
+  --danger-fg: #B91C1C;
+  --danger-bg: #FEF2F2;
+  --danger-border: #FECACA;
+
+  --neutral-fg: #57534E;
+  --neutral-bg: #F3F1EC;
+  --neutral-border: #DDD7CB;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Radius & Elevation */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.05);
+  --shadow-sm: 0 2px 8px rgba(28, 25, 23, 0.06);
+  --shadow-md: 0 10px 28px rgba(28, 25, 23, 0.10);
+  --shadow-lg: 0 20px 50px rgba(28, 25, 23, 0.16);
+
+  /* Layout metrics */
+  --sidebar-w: 264px;
+  --topbar-h: 64px;
+}
+
+body[data-portal="reseller"] {
+  --accent: var(--brand-gold);
+  --accent-hover: var(--brand-gold-hover);
+  --accent-soft: var(--brand-gold-soft);
+  --accent-border: var(--brand-gold-border);
+}
+
+body[data-portal="distributor"] {
+  --accent: var(--brand-green);
+  --accent-hover: var(--brand-green-hover);
+  --accent-soft: var(--brand-green-soft);
+  --accent-border: var(--brand-green-border);
+}
+
+/* Base Reset */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink-900);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+h1, h2, h3, h4, p {
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Focus accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Print Sheet Visibility */
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+  }
+
+  #app-root,
+  #drawer-root,
+  #modal-root,
+  #toast-root {
+    display: none !important;
+  }
+
+  #print-sheet {
+    display: block !important;
+    padding: 0;
+    margin: 0;
+    font-family: var(--font-sans);
+    color: #111111;
+  }
+}
