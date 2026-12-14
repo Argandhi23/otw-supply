@@ -143,10 +143,37 @@
 
   function resolveAlarmButtonLabel(alarm) {
     var canMutateInv = OTW.store.can('inventory:mutate');
-    if (alarm.actionType === 'restock-product' && !canMutateInv) return 'Pantau di Gudang';
-    if (alarm.actionType === 'dispose-warehouse-batch' && !canMutateInv) return 'Pantau Batch Expired';
+    if (alarm.actionType === 'restock-product' && !canMutateInv) return 'Lihat Stok Gudang';
+    if (alarm.actionType === 'dispose-warehouse-batch' && !canMutateInv) return 'Lihat Stok Expired';
     if (alarm.actionType === 'goto-schedule' && OTW.store.getActiveSubRole() === 'manajemen') return 'Lihat di Laporan';
     return alarm.actionLabel || 'Tindak Lanjuti';
+  }
+
+  function alarmTypeLabel(alarm) {
+    if (alarm.type === 'expiry') return alarm.scope === 'reseller' ? 'Expired Outlet' : 'Expired';
+    if (alarm.type === 'schedule') return alarm.fulfillmentType === 'delivery' ? 'Jadwal Antar' : 'Jadwal Ambil';
+    return 'Stok Minimum';
+  }
+
+  function formatClockTime(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return OTW.utils.pad2(d.getHours()) + ':' + OTW.utils.pad2(d.getMinutes());
+  }
+
+  function alarmStatusNote(alarm) {
+    if (alarm.acknowledged) return 'Ditandai selesai';
+    if (alarm.snoozed) {
+      var until = alarm.snoozedUntil ? formatClockTime(alarm.snoozedUntil) : '';
+      return until ? 'Ditunda s.d. ' + until : 'Ditunda 30 mnt';
+    }
+    return '';
+  }
+
+  function alarmStatusBadge(alarm) {
+    if (alarm.acknowledged) return '<span class="badge badge--neutral">Selesai</span>';
+    if (alarm.snoozed) return '<span class="badge badge--neutral">Ditunda</span>';
+    return '';
   }
 
   function renderAlarmDrawerHtml(state, visibleAlarms) {
@@ -154,6 +181,8 @@
     var esc = OTW.utils.escapeHtml;
     var ic = OTW.icons.get;
     var soundOn = state.alarmSettings.soundEnabled !== false;
+    var canCfg = OTW.store.can('alarm:configure');
+    var isReseller = state.session && state.session.role === 'reseller';
 
     return (
       '<div class="drawer-overlay" data-action="close-drawer-backdrop">' +
@@ -162,9 +191,11 @@
             '<div>' +
               '<div class="row-wrap">' +
                 '<h3 style="font-size:16px;font-weight:800;">Alarm Sistem Aktif</h3>' +
-                '<span class="badge ' + (visibleAlarms.criticalActive.length ? 'badge--danger' : 'badge--warn') + '">' + visibleAlarms.active.length + ' aktif</span>' +
+                '<span class="badge ' + (visibleAlarms.criticalActive.length ? 'badge--danger' : (visibleAlarms.active.length ? 'badge--warn' : 'badge--safe')) + '">' + visibleAlarms.active.length + ' aktif</span>' +
               '</div>' +
-              '<p class="text-xs text-muted" style="margin-top:2px;">Memantau stok minimum, expired FEFO, dan jadwal pengambilan.</p>' +
+              '<p class="text-xs text-muted" style="margin-top:2px;">' + (isReseller
+                ? 'Memantau tanggal expired stok outlet dan jadwal pengambilan.'
+                : 'Memantau stok minimum, tanggal expired, dan jadwal pengambilan.') + '</p>' +
             '</div>' +
             '<button type="button" class="btn-icon" data-action="close-alarm-drawer" aria-label="Tutup panel alarm">' + ic('x', 16) + '</button>' +
           '</div>' +
@@ -185,20 +216,25 @@
               '</div>'
             ) : visibleAlarms.all.map(function (a) {
               var cls = a.muted ? 'alarm-item--muted' : (a.severity === 'critical' ? 'alarm-item--critical' : '');
-              var typeBadge = a.type === 'expiry' ? 'Expired / FEFO' : (a.type === 'schedule' ? 'Jadwal Ambil' : 'Stok Minimum');
+              var typeBadge = alarmTypeLabel(a);
+              var statusNote = alarmStatusNote(a);
               var btnLbl = resolveAlarmButtonLabel(a);
               return (
                 '<div class="alarm-item ' + cls + '">' +
                   '<div class="alarm-item__head">' +
                     '<div class="alarm-item__title">' + esc(a.title) + '</div>' +
-                    '<span class="badge ' + (a.severity === 'critical' ? 'badge--danger' : 'badge--warn') + '">' + typeBadge + '</span>' +
+                    '<div class="row-wrap" style="gap:4px;">' +
+                      alarmStatusBadge(a) +
+                      '<span class="badge ' + (a.severity === 'critical' ? 'badge--danger' : 'badge--warn') + '">' + esc(typeBadge) + '</span>' +
+                    '</div>' +
                   '</div>' +
                   '<div class="alarm-item__msg">' + esc(a.message) + '</div>' +
-                  '<div class="text-xs text-muted mono">' + esc(a.meta || '') + (a.snoozed ? ' · Ditunda 30 mnt' : '') + (a.acknowledged ? ' · Ditandai selesai' : '') + '</div>' +
+                  '<div class="text-xs text-muted mono">' + esc(a.meta || '') + (statusNote ? ' · ' + esc(statusNote) : '') + '</div>' +
                   '<div class="alarm-item__actions">' +
                     '<button type="button" class="btn btn--xs btn--primary" data-action="alarm-primary" data-alarm-id="' + esc(a.id) + '">' + esc(btnLbl) + '</button>' +
-                    (!a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-snooze" data-alarm-id="' + esc(a.id) + '">Tunda 30 mnt</button>' : '') +
-                    (!a.acknowledged ? '<button type="button" class="btn btn--xs btn--ghost" data-action="alarm-ack" data-alarm-id="' + esc(a.id) + '">Tandai Selesai</button>' : '') +
+                    (canCfg && !a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-snooze" data-alarm-id="' + esc(a.id) + '">Tunda 30 mnt</button>' : '') +
+                    (canCfg && !a.muted ? '<button type="button" class="btn btn--xs btn--ghost" data-action="alarm-ack" data-alarm-id="' + esc(a.id) + '">Tandai Selesai</button>' : '') +
+                    (canCfg && a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-restore" data-alarm-id="' + esc(a.id) + '">Tampilkan Lagi</button>' : '') +
                   '</div>' +
                 '</div>'
               );
@@ -563,24 +599,33 @@
     closeAlarmDrawer();
 
     if (alarm.actionType === 'restock-product') {
+      if (OTW.viewsDistributor && OTW.viewsDistributor.openInventoryTab) {
+        OTW.viewsDistributor.openInventoryTab('produk');
+      }
       navigate('inventory');
       if (OTW.store.can('inventory:mutate') && OTW.viewsDistributor && OTW.viewsDistributor.openStockInModal) {
         OTW.viewsDistributor.openStockInModal(alarm.actionPayload.productId);
       }
     } else if (alarm.actionType === 'dispose-warehouse-batch') {
       if (OTW.store.can('inventory:mutate')) {
-        var res = OTW.store.disposeWarehouseBatch(alarm.actionPayload.batchId, 'Pemusnahan batch kadaluwarsa dari Pusat Alarm');
-        if (res.ok) toast('Batch kadaluwarsa berhasil dimusnahkan dan dicatat ke log.', 'safe');
+        var res = OTW.store.disposeWarehouseBatch(alarm.actionPayload.batchId, 'Pembuangan stok expired dari Pusat Alarm');
+        if (res.ok) toast('Stok expired berhasil dibuang dan dicatat ke riwayat.', 'safe');
         else toast(res.error, 'danger');
       } else {
+        if (OTW.viewsDistributor && OTW.viewsDistributor.openInventoryTab) {
+          OTW.viewsDistributor.openInventoryTab('batch', 'expired');
+        }
         navigate('inventory');
-        toast('Hanya Petugas Gudang yang berwenang memusnahkan batch fisik.', 'warn');
       }
     } else if (alarm.actionType === 'dispose-outlet-batch') {
       var r2 = OTW.store.disposeOutletBatch(alarm.actionPayload.outletBatchId);
-      if (r2.ok) toast('Stok outlet kadaluwarsa telah ditandai musnah.', 'safe');
+      if (r2.ok) toast('Stok outlet expired telah ditandai dibuang.', 'safe');
       else toast(r2.error, 'danger');
     } else if (alarm.actionType === 'goto-inventory') {
+      if (OTW.viewsDistributor && OTW.viewsDistributor.openInventoryTab) {
+        var payload = alarm.actionPayload || {};
+        OTW.viewsDistributor.openInventoryTab(payload.tab || 'batch', payload.batchFilter || 'segera');
+      }
       navigate('inventory');
     } else if (alarm.actionType === 'goto-schedule') {
       navigate(OTW.store.getActiveSubRole() === 'manajemen' ? 'reports' : 'schedule');
@@ -677,18 +722,30 @@
         OTW.alarmAudio.testSound();
         toast('Memutar bunyi uji alarm sistem OTW Supply.', 'warn');
         break;
-      case 'alarm-snooze':
-        OTW.store.snoozeAlarm(target.getAttribute('data-alarm-id'), 30);
-        toast('Alarm ditunda selama 30 menit.');
+      case 'alarm-snooze': {
+        var rSnz = OTW.store.snoozeAlarm(target.getAttribute('data-alarm-id'), 30);
+        if (rSnz && rSnz.ok === false) toast(rSnz.error, 'danger');
+        else toast('Alarm ditunda selama 30 menit.');
         break;
-      case 'alarm-ack':
-        OTW.store.acknowledgeAlarm(target.getAttribute('data-alarm-id'));
-        toast('Alarm ditandai selesai.');
+      }
+      case 'alarm-ack': {
+        var rAck = OTW.store.acknowledgeAlarm(target.getAttribute('data-alarm-id'));
+        if (rAck && rAck.ok === false) toast(rAck.error, 'danger');
+        else toast('Alarm ditandai selesai.');
         break;
-      case 'alarm-clear-dismissals':
-        OTW.store.clearAlarmDismissals();
-        toast('Seluruh alarm aktif ditampilkan kembali.');
+      }
+      case 'alarm-restore': {
+        var rRes = OTW.store.restoreAlarm(target.getAttribute('data-alarm-id'));
+        if (rRes && rRes.ok === false) toast(rRes.error, 'danger');
+        else toast('Alarm ditampilkan kembali sebagai aktif.');
         break;
+      }
+      case 'alarm-clear-dismissals': {
+        var rClr = OTW.store.clearAlarmDismissals();
+        if (rClr && rClr.ok === false) toast(rClr.error, 'danger');
+        else toast('Seluruh alarm aktif ditampilkan kembali.');
+        break;
+      }
       case 'alarm-primary':
         handleAlarmPrimaryAction(target.getAttribute('data-alarm-id'));
         break;
@@ -735,6 +792,20 @@
     if (action === 'auth-outlet-select') {
       OTW.viewsAuth.setOutletId(target.value);
       render();
+      return;
+    }
+    if (action === 'alarm-setting-expiry') {
+      var days = Math.max(1, Math.min(14, Math.floor(Number(target.value) || 2)));
+      var rExp = OTW.store.updateAlarmSettings({ expiryWarnDays: days });
+      if (rExp && rExp.ok === false) toast(rExp.error, 'danger');
+      else toast('Batas peringatan expired diubah ke H-' + days + ' hari.');
+      return;
+    }
+    if (action === 'alarm-setting-schedule') {
+      var mins = Math.max(15, Math.min(240, Math.floor(Number(target.value) || 60)));
+      var rSch = OTW.store.updateAlarmSettings({ scheduleLeadMinutes: mins });
+      if (rSch && rSch.ok === false) toast(rSch.error, 'danger');
+      else toast('Pengingat jadwal diubah ke ' + mins + ' menit sebelumnya.');
       return;
     }
 
@@ -809,8 +880,8 @@
       var st = OTW.store.getState();
       if (!st.session) return;
       var vis = OTW.alarmEngine.getVisibleAlarms(st, st.session.role, st.session.outletId);
-      var sig = vis.criticalActive.map(function (a) { return a.id; }).join('|');
-      if (sig && sig !== _lastAlarmSignature) {
+      var sig = vis.active.map(function (a) { return a.id; }).join('|');
+      if (sig !== _lastAlarmSignature) {
         _lastAlarmSignature = sig;
         var activeTag = document.activeElement ? document.activeElement.tagName : '';
         if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
@@ -852,6 +923,10 @@
     statusBadge: statusBadge,
     expiryBadge: expiryBadge,
     orderStepper: orderStepper,
+    resolveAlarmButtonLabel: resolveAlarmButtonLabel,
+    alarmTypeLabel: alarmTypeLabel,
+    alarmStatusNote: alarmStatusNote,
+    alarmStatusBadge: alarmStatusBadge,
     printOrder: printOrder,
     printReport: printReport,
     downloadOrdersCSV: downloadOrdersCSV

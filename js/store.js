@@ -816,13 +816,13 @@
     return { ok: true };
   }
 
-  // ---------- Alarm Settings, Snooze & Demo Injection ----------
+  // ---------- Alarm Settings, Snooze & Acknowledge ----------
   function updateAlarmSettings(partial) {
     var s = getState();
     // Sound toggle is personal UI preference; threshold changes require alarm:configure
     var changingThresholds = partial.expiryWarnDays !== undefined || partial.scheduleLeadMinutes !== undefined;
     if (changingThresholds) {
-      var guard = checkGuard(['alarm:configure'], 'Akses ditolak: peran Manajemen bersifat pantau (Read-Only) dan tidak mengubah ambang alarm.');
+      var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak mengubah ambang alarm.');
       if (guard) return guard;
     }
     s.alarmSettings = Object.assign({}, s.alarmSettings, partial);
@@ -832,28 +832,55 @@
   }
 
   function snoozeAlarm(alarmId, minutes) {
+    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat menunda alarm.');
+    if (guard) return guard;
     var s = getState();
     s.alarmState = s.alarmState || { snoozedUntil: {}, acknowledgedIds: [] };
     s.alarmState.snoozedUntil[alarmId] = Date.now() + (minutes || 30) * 60000;
+    s.alarmState.acknowledgedIds = (s.alarmState.acknowledgedIds || []).filter(function (id) { return id !== alarmId; });
     persist();
     notify();
+    return { ok: true };
   }
 
   function acknowledgeAlarm(alarmId) {
+    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat menandai selesai alarm.');
+    if (guard) return guard;
     var s = getState();
     s.alarmState = s.alarmState || { snoozedUntil: {}, acknowledgedIds: [] };
+    if (s.alarmState.snoozedUntil && s.alarmState.snoozedUntil[alarmId]) {
+      delete s.alarmState.snoozedUntil[alarmId];
+    }
     if (s.alarmState.acknowledgedIds.indexOf(alarmId) < 0) {
       s.alarmState.acknowledgedIds.push(alarmId);
     }
     persist();
     notify();
+    return { ok: true };
+  }
+
+  function restoreAlarm(alarmId) {
+    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat mengubah status alarm.');
+    if (guard) return guard;
+    var s = getState();
+    s.alarmState = s.alarmState || { snoozedUntil: {}, acknowledgedIds: [] };
+    if (s.alarmState.snoozedUntil && s.alarmState.snoozedUntil[alarmId]) {
+      delete s.alarmState.snoozedUntil[alarmId];
+    }
+    s.alarmState.acknowledgedIds = (s.alarmState.acknowledgedIds || []).filter(function (id) { return id !== alarmId; });
+    persist();
+    notify();
+    return { ok: true };
   }
 
   function clearAlarmDismissals() {
+    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat mengubah status alarm.');
+    if (guard) return guard;
     var s = getState();
     s.alarmState = { snoozedUntil: {}, acknowledgedIds: [] };
     persist();
     notify();
+    return { ok: true };
   }
 
   // ---------- CSV Export Helper ----------
@@ -923,6 +950,7 @@
     updateAlarmSettings: updateAlarmSettings,
     snoozeAlarm: snoozeAlarm,
     acknowledgeAlarm: acknowledgeAlarm,
+    restoreAlarm: restoreAlarm,
     clearAlarmDismissals: clearAlarmDismissals,
     exportOrdersCSV: exportOrdersCSV
   };

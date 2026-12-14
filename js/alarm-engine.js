@@ -45,10 +45,13 @@
     function decorate(item) {
       var snoozeTs = (alarmState.snoozedUntil || {})[item.id] || 0;
       item.snoozed = snoozeTs > nowMs;
+      item.snoozedUntil = item.snoozed ? snoozeTs : null;
       item.acknowledged = (alarmState.acknowledgedIds || []).indexOf(item.id) >= 0;
       item.muted = item.snoozed || item.acknowledged;
       return item;
     }
+
+    var expiryWarnDays = Math.max(1, Number(settings.expiryWarnDays) || 2);
 
     // ---------- 1. STOCK MINIMUM / HABIS (Distributor) ----------
     s.products.forEach(function (product) {
@@ -60,8 +63,8 @@
           type: 'stock',
           severity: 'critical',
           title: 'Stok Habis: ' + product.name,
-          message: 'Stok tersedia 0 ' + product.unit + ' (batas minimum ' + product.minStock + '). Pesanan mitra untuk bahan ini akan tertolak sampai stok ditambah.',
-          meta: 'SKU ' + product.sku + ' · Direservasi ' + summary.reserved,
+          message: 'Stok siap pakai 0 ' + product.unit + ' (batas minimum ' + product.minStock + '). Pesanan mitra untuk bahan ini tidak bisa dikirim sampai stok ditambah.',
+          meta: 'SKU ' + product.sku + ' · Dipesan ' + summary.reserved,
           actionType: 'restock-product',
           actionLabel: 'Catat Barang Masuk',
           actionPayload: { productId: product.id }
@@ -73,10 +76,10 @@
           type: 'stock',
           severity: 'warning',
           title: 'Stok Menipis: ' + product.name,
-          message: 'Stok tersedia ' + summary.available + ' ' + product.unit + ' (di bawah batas minimum ' + product.minStock + '). Segera jadwalkan pasokan baru.',
-          meta: 'Fisik ' + summary.physical + ' · Direservasi ' + summary.reserved,
+          message: 'Stok siap pakai ' + summary.available + ' ' + product.unit + ' (di bawah batas minimum ' + product.minStock + '). Segera jadwalkan pasokan baru.',
+          meta: 'Total stok ' + summary.physical + ' · Dipesan ' + summary.reserved,
           actionType: 'restock-product',
-          actionLabel: 'Tambah Batch Masuk',
+          actionLabel: 'Catat Barang Masuk',
           actionPayload: { productId: product.id }
         }));
       }
@@ -88,7 +91,6 @@
       var product = OTW.store.getProductById(batch.productId);
       if (!product) return;
       var dLeft = OTW.utils.daysUntil(batch.expiryDate, now);
-      var warnThreshold = Math.max(settings.expiryWarnDays || 2, Math.min(product.expiryWarnDays || 2, 3));
 
       if (dLeft < 0) {
         alarms.push(decorate({
@@ -96,25 +98,25 @@
           scope: 'distributor',
           type: 'expiry',
           severity: 'critical',
-          title: 'Batch Kadaluwarsa: ' + product.name,
-          message: 'Batch ' + batch.batchCode + ' (' + batch.qty + ' ' + product.unit + ') melewati batas expired pada ' + OTW.utils.formatDate(batch.expiryDate) + '. Otomatis diblokir dari katalog & FEFO.',
-          meta: 'Terlewat ' + Math.abs(dLeft) + ' hari · Wajib musnahkan',
+          title: 'Sudah Expired: ' + product.name,
+          message: 'Batch ' + batch.batchCode + ' (' + batch.qty + ' ' + product.unit + ') melewati tanggal expired pada ' + OTW.utils.formatDate(batch.expiryDate) + '. Otomatis diblokir dari katalog pesanan.',
+          meta: 'Terlewat ' + Math.abs(dLeft) + ' hari · Wajib dibuang',
           actionType: 'dispose-warehouse-batch',
-          actionLabel: 'Musnahkan Batch',
+          actionLabel: 'Buang (Expired)',
           actionPayload: { batchId: batch.id }
         }));
-      } else if (dLeft <= warnThreshold) {
+      } else if (dLeft <= expiryWarnDays) {
         alarms.push(decorate({
           id: 'alm-wexp-' + batch.id,
           scope: 'distributor',
           type: 'expiry',
           severity: dLeft === 0 ? 'critical' : 'warning',
           title: (dLeft === 0 ? 'Expired Hari Ini: ' : 'Segera Expired: ') + product.name,
-          message: 'Batch ' + batch.batchCode + ' tersisa ' + batch.qty + ' ' + product.unit + ' dengan batas ' + OTW.utils.formatDate(batch.expiryDate) + '. Prioritaskan keluar lebih dulu (FEFO).',
-          meta: dLeft === 0 ? 'Hari ini batas akhir' : 'Sisa ' + dLeft + ' hari lagi',
+          message: 'Batch ' + batch.batchCode + ' tersisa ' + batch.qty + ' ' + product.unit + ' dengan batas ' + OTW.utils.formatDate(batch.expiryDate) + '. Keluarkan lebih dulu agar tidak terbuang.',
+          meta: dLeft === 0 ? 'Batas akhir hari ini' : 'Sisa ' + dLeft + ' hari lagi',
           actionType: 'goto-inventory',
-          actionLabel: 'Lihat Gudang FEFO',
-          actionPayload: { productId: product.id }
+          actionLabel: 'Lihat Stok Expired',
+          actionPayload: { productId: product.id, tab: 'batch', batchFilter: dLeft <= 2 ? 'segera' : 'semua' }
         }));
       }
     });
@@ -125,7 +127,6 @@
       var product = OTW.store.getProductById(ob.productId);
       if (!product) return;
       var dLeft = OTW.utils.daysUntil(ob.expiryDate, now);
-      var warnThreshold = settings.expiryWarnDays || 2;
 
       if (dLeft < 0) {
         alarms.push(decorate({
@@ -134,14 +135,14 @@
           outletId: ob.outletId,
           type: 'expiry',
           severity: 'critical',
-          title: 'Stok Outlet Kadaluwarsa: ' + product.name,
+          title: 'Stok Outlet Expired: ' + product.name,
           message: 'Batch ' + ob.batchCode + ' (' + ob.qty + ' ' + product.unit + ') sudah melewati tanggal expired (' + OTW.utils.formatDate(ob.expiryDate) + '). Jangan digunakan untuk produksi.',
-          meta: 'Terlewat ' + Math.abs(dLeft) + ' hari',
+          meta: 'Terlewat ' + Math.abs(dLeft) + ' hari · Wajib dibuang',
           actionType: 'dispose-outlet-batch',
-          actionLabel: 'Musnahkan Stok',
+          actionLabel: 'Buang (Expired)',
           actionPayload: { outletBatchId: ob.id }
         }));
-      } else if (dLeft <= warnThreshold) {
+      } else if (dLeft <= expiryWarnDays) {
         alarms.push(decorate({
           id: 'alm-oexp-' + ob.id,
           scope: 'reseller',
@@ -149,7 +150,7 @@
           type: 'expiry',
           severity: dLeft === 0 ? 'critical' : 'warning',
           title: (dLeft === 0 ? 'Habiskan Hari Ini: ' : 'Stok Segera Expired: ') + product.name,
-          message: 'Batch ' + ob.batchCode + ' (' + ob.qty + ' ' + product.unit + ') berakhir pada ' + OTW.utils.formatDate(ob.expiryDate) + '. Gunakan lebih dulu (FEFO) atau siapkan pesanan pengganti.',
+          message: 'Batch ' + ob.batchCode + ' (' + ob.qty + ' ' + product.unit + ') berakhir pada ' + OTW.utils.formatDate(ob.expiryDate) + '. Pakai lebih dulu agar tidak terbuang atau pesan ulang.',
           meta: dLeft === 0 ? 'Batas akhir hari ini' : 'Sisa ' + dLeft + ' hari',
           actionType: 'goto-outlet-stock',
           actionLabel: 'Cek Stok Outlet',
@@ -158,8 +159,8 @@
       }
     });
 
-    // ---------- 3. JADWAL PENGAMBILAN / PENGIRIMAN (Both Portals) ----------
-    var leadMs = (settings.scheduleLeadMinutes || 60) * 60000;
+    // ---------- 3. JADWAL PENGAMBILAN / PENGANTARAN (Both Portals) ----------
+    var leadMs = Math.max(15, Number(settings.scheduleLeadMinutes) || 60) * 60000;
     s.orders.forEach(function (order) {
       if (order.status !== 'siap' && order.status !== 'diproses') return;
       var outlet = OTW.store.getOutletById(order.outletId);
@@ -169,7 +170,7 @@
       if (!startTs || !endTs) return;
 
       var isPickup = order.fulfillmentType === 'pickup';
-      var modeLabel = isPickup ? 'Pengambilan Barang' : 'Pengantaran Armada';
+      var modeLabel = isPickup ? 'Pengambilan barang' : 'Pengantaran armada';
       var diffToStart = startTs - nowMs;
 
       if (nowMs > endTs) {
@@ -180,10 +181,11 @@
           id: 'alm-sched-dist-' + order.id,
           scope: 'distributor',
           type: 'schedule',
+          fulfillmentType: order.fulfillmentType,
           severity: 'critical',
-          title: 'Jadwal Terlewat: ' + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')',
-          message: modeLabel + ' kode ' + order.pickupCode + ' melewati jadwal (' + OTW.utils.formatDate(order.scheduleDate) + ', ' + slot.label + '). Segera hubungi PIC outlet agar bahan segar tidak rusak.',
-          meta: 'Terlewat ' + lateText + ' · ' + (outlet ? outlet.phone : ''),
+          title: (isPickup ? 'Jadwal Ambil Terlewat: ' : 'Jadwal Antar Terlewat: ') + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')',
+          message: modeLabel + ' kode ' + order.pickupCode + ' melewati jadwal (' + OTW.utils.formatDate(order.scheduleDate) + ', ' + slot.label + '). Segera hubungi PIC outlet agar bahan segar tetap terjaga.',
+          meta: 'Terlewat ' + lateText + (outlet ? ' · ' + outlet.phone : ''),
           actionType: 'goto-schedule',
           actionLabel: 'Buka Jadwal',
           actionPayload: { orderId: order.id }
@@ -194,15 +196,18 @@
           scope: 'reseller',
           outletId: order.outletId,
           type: 'schedule',
+          fulfillmentType: order.fulfillmentType,
           severity: 'critical',
-          title: 'Jadwal Pengambilan Terlewat: ' + order.id,
-          message: 'Pesanan ' + order.pickupCode + ' sudah melewati sesi ' + slot.label + ' (' + slot.start + '–' + slot.end + '). Segera ambil di Depo Surabaya atau hubungi Distributor.',
+          title: (isPickup ? 'Jadwal Ambil Terlewat: ' : 'Jadwal Antar Terlewat: ') + order.id,
+          message: isPickup
+            ? 'Pesanan ' + order.pickupCode + ' sudah melewati ' + slot.label + ' (' + slot.start + '–' + slot.end + '). Segera ambil di Depo Surabaya atau hubungi PT. OTW.'
+            : 'Pengantaran armada kode ' + order.pickupCode + ' sudah melewati ' + slot.label + ' (' + slot.start + '–' + slot.end + '). Hubungi PT. OTW untuk konfirmasi pengantaran.',
           meta: 'Terlewat ' + lateText,
           actionType: 'goto-reseller-orders',
-          actionLabel: 'Lihat Tiket Ambil',
+          actionLabel: isPickup ? 'Lihat Tiket Ambil' : 'Lihat Pesanan',
           actionPayload: { orderId: order.id }
         }));
-      } else if (diffToStart <= leadMs && diffToStart >= -120 * 60000) {
+      } else if (diffToStart <= leadMs && nowMs <= endTs) {
         var minsLeft = Math.max(1, Math.round(Math.max(0, diffToStart) / 60000));
         var soonText = diffToStart <= 0 ? 'Sesi sedang berlangsung' : 'Dalam ' + minsLeft + ' menit';
 
@@ -210,9 +215,10 @@
           id: 'alm-sched-dist-' + order.id,
           scope: 'distributor',
           type: 'schedule',
+          fulfillmentType: order.fulfillmentType,
           severity: 'warning',
-          title: 'Jadwal Mendekat: ' + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')',
-          message: modeLabel + ' kode ' + order.pickupCode + ' (' + slot.label + ' ' + slot.start + '–' + slot.end + ') segera tiba. Pastikan paket FEFO siap serah terima.',
+          title: (isPickup ? 'Jadwal Ambil Mendekat: ' : 'Jadwal Antar Mendekat: ') + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')',
+          message: modeLabel + ' kode ' + order.pickupCode + ' (' + slot.label + ' ' + slot.start + '–' + slot.end + ') segera tiba. Pastikan pesanan sudah siap diserahkan.',
           meta: soonText,
           actionType: 'goto-schedule',
           actionLabel: 'Cek Jadwal',
@@ -224,12 +230,15 @@
           scope: 'reseller',
           outletId: order.outletId,
           type: 'schedule',
+          fulfillmentType: order.fulfillmentType,
           severity: 'warning',
-          title: 'Pengingat Pengambilan: ' + order.id,
-          message: 'Pesanan ' + order.pickupCode + ' siap pada ' + slot.label + ' (' + slot.start + '–' + slot.end + ') di ' + slot.location + '.',
+          title: (isPickup ? 'Pengingat Jadwal Ambil: ' : 'Pengingat Pengantaran: ') + order.id,
+          message: isPickup
+            ? 'Pesanan ' + order.pickupCode + ' dijadwalkan pada ' + slot.label + ' (' + slot.start + '–' + slot.end + ') di ' + slot.location + '.'
+            : 'Pesanan ' + order.pickupCode + ' dijadwalkan diantar armada pada ' + slot.label + ' (' + slot.start + '–' + slot.end + ') ke zona ' + (order.routeZone || (outlet ? outlet.zone : 'Surabaya')) + '.',
           meta: soonText,
           actionType: 'goto-reseller-orders',
-          actionLabel: 'Buka Kode Ambil',
+          actionLabel: isPickup ? 'Buka Tiket Ambil' : 'Lihat Pesanan',
           actionPayload: { orderId: order.id }
         }));
       }

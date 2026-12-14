@@ -574,6 +574,12 @@
     var ic = OTW.icons.get;
     var settings = state.alarmSettings;
 
+    var counts = {
+      semua: visibleAlarms.all.length,
+      expiry: visibleAlarms.all.filter(function (a) { return a.type === 'expiry'; }).length,
+      schedule: visibleAlarms.all.filter(function (a) { return a.type === 'schedule'; }).length
+    };
+
     var list = visibleAlarms.all.filter(function (a) {
       return _alarmTypeFilter === 'semua' || a.type === _alarmTypeFilter;
     });
@@ -587,8 +593,8 @@
           '<div class="card stack-md">' +
             '<div>' +
               '<span class="badge badge--accent" style="margin-bottom:6px;">Pemantauan Otomatis Outlet</span>' +
-              '<h3 class="card__title">Ringkasan Status Alarm</h3>' +
-              '<p class="card__desc">Sistem otomatis memantau stok outlet mendekati/lewat expired dan jadwal pengambilan barang untuk ' + esc(outlet.name) + '.</p>' +
+              '<h3 class="card__title">Ringkasan Status Alarm Outlet</h3>' +
+              '<p class="card__desc">Sistem otomatis memantau stok outlet mendekati/lewat expired (H-' + esc(settings.expiryWarnDays) + ') serta jadwal pengambilan atau pengantaran untuk ' + esc(outlet.name) + '.</p>' +
             '</div>' +
             '<div class="row-wrap" style="gap:10px;">' +
               '<span class="badge badge--danger">Kritis: ' + critCount + '</span>' +
@@ -604,18 +610,18 @@
             '</div>' +
             '<div class="form-grid-2">' +
               '<div class="field">' +
-                '<label class="field__label" for="res-exp-days">Peringatan Expired (Hari Sebelumnya)</label>' +
+                '<label class="field__label" for="res-exp-days">Batas Peringatan Expired (Hari)</label>' +
                 '<input id="res-exp-days" class="input input--sm mono" type="number" min="1" max="14" value="' + esc(settings.expiryWarnDays) + '" data-action="alarm-setting-expiry" />' +
               '</div>' +
               '<div class="field">' +
-                '<label class="field__label" for="res-sched-min">Pengingat Jadwal Ambil (Menit)</label>' +
+                '<label class="field__label" for="res-sched-min">Pengingat Jadwal (Menit)</label>' +
                 '<input id="res-sched-min" class="input input--sm mono" type="number" min="15" max="240" step="15" value="' + esc(settings.scheduleLeadMinutes) + '" data-action="alarm-setting-schedule" />' +
               '</div>' +
             '</div>' +
             '<div class="row-wrap">' +
-              '<button type="button" class="btn btn--sm" data-action="toggle-alarm-sound">' + ic(settings.soundEnabled !== false ? 'volumeOn' : 'volumeOff', 14) + (settings.soundEnabled !== false ? ' Suara Alarm: AKTIF' : ' Suara Alarm: MATI') + '</button>' +
-              '<button type="button" class="btn btn--sm" data-action="test-alarm-sound">' + ic('bellRing', 14) + ' Uji Bunyi Alarm</button>' +
-              '<button type="button" class="btn btn--sm btn--ghost" data-action="alarm-clear-dismissals">Tampilkan Ulang Semua</button>' +
+              '<button type="button" class="btn btn--sm" data-action="toggle-alarm-sound">' + ic(settings.soundEnabled !== false ? 'volumeOn' : 'volumeOff', 14) + (settings.soundEnabled !== false ? ' Suara: AKTIF' : ' Suara: MATI') + '</button>' +
+              '<button type="button" class="btn btn--sm" data-action="test-alarm-sound">' + ic('bellRing', 14) + ' Uji Bunyi</button>' +
+              '<button type="button" class="btn btn--sm btn--ghost" data-action="alarm-clear-dismissals"' + (visibleAlarms.muted.length === 0 ? ' disabled' : '') + '>Tampilkan Ulang Semua</button>' +
             '</div>' +
           '</div>' +
         '</section>' +
@@ -623,9 +629,9 @@
         '<section class="card stack-md">' +
           '<div class="filter-bar">' +
             '<div class="filter-pills">' +
-              '<button type="button" class="pill-btn' + (_alarmTypeFilter === 'semua' ? ' is-active' : '') + '" data-action="reseller-alarm-filter" data-type="semua">Semua (' + visibleAlarms.all.length + ')</button>' +
-              '<button type="button" class="pill-btn' + (_alarmTypeFilter === 'expiry' ? ' is-active' : '') + '" data-action="reseller-alarm-filter" data-type="expiry">Expired Outlet</button>' +
-              '<button type="button" class="pill-btn' + (_alarmTypeFilter === 'schedule' ? ' is-active' : '') + '" data-action="reseller-alarm-filter" data-type="schedule">Jadwal Pengambilan</button>' +
+              '<button type="button" class="pill-btn' + (_alarmTypeFilter === 'semua' ? ' is-active' : '') + '" data-action="reseller-alarm-filter" data-type="semua">Semua (' + counts.semua + ')</button>' +
+              '<button type="button" class="pill-btn' + (_alarmTypeFilter === 'expiry' ? ' is-active' : '') + '" data-action="reseller-alarm-filter" data-type="expiry">Expired Outlet (' + counts.expiry + ')</button>' +
+              '<button type="button" class="pill-btn' + (_alarmTypeFilter === 'schedule' ? ' is-active' : '') + '" data-action="reseller-alarm-filter" data-type="schedule">Jadwal Pengambilan (' + counts.schedule + ')</button>' +
             '</div>' +
             '<span class="text-xs text-muted">' + visibleAlarms.active.length + ' aktif · ' + visibleAlarms.muted.length + ' ditunda/selesai</span>' +
           '</div>' +
@@ -633,24 +639,31 @@
           (list.length === 0 ? (
             '<div class="empty-state">' +
               ic('checkCircle', 28) +
-              '<div class="empty-state__title">Tidak Ada Alarm Aktif di Outlet Ini</div>' +
+              '<div class="empty-state__title">Tidak Ada Alarm di Kategori Ini</div>' +
               '<div class="empty-state__desc">Stok outlet aman dan jadwal pengambilan terkendali.</div>' +
             '</div>'
           ) : '<div class="stack-sm">' + list.map(function (a) {
             var cls = a.muted ? 'alarm-item--muted' : (a.severity === 'critical' ? 'alarm-item--critical' : '');
+            var tLabel = OTW.app.alarmTypeLabel(a);
+            var statusNote = OTW.app.alarmStatusNote(a);
+            var btnLabel = OTW.app.resolveAlarmButtonLabel(a);
             return (
               '<div class="alarm-item ' + cls + '">' +
                 '<div class="alarm-item__head">' +
                   '<div class="alarm-item__title">' + esc(a.title) + '</div>' +
-                  '<span class="badge ' + (a.severity === 'critical' ? 'badge--danger' : 'badge--warn') + '">' + (a.type === 'expiry' ? 'Expired FEFO' : 'Jadwal Ambil') + '</span>' +
+                  '<div class="row-wrap" style="gap:6px;">' +
+                    OTW.app.alarmStatusBadge(a) +
+                    '<span class="badge ' + (a.severity === 'critical' ? 'badge--danger' : 'badge--warn') + '">' + esc(tLabel) + '</span>' +
+                  '</div>' +
                 '</div>' +
                 '<div class="alarm-item__msg">' + esc(a.message) + '</div>' +
                 '<div class="row-between" style="flex-wrap:wrap;gap:8px;">' +
-                  '<span class="text-xs text-muted mono">' + esc(a.meta || '') + '</span>' +
+                  '<span class="text-xs text-muted mono">' + esc(a.meta || '') + (statusNote ? ' · ' + esc(statusNote) : '') + '</span>' +
                   '<div class="alarm-item__actions">' +
-                    '<button type="button" class="btn btn--xs btn--primary" data-action="alarm-primary" data-alarm-id="' + esc(a.id) + '">' + esc(a.actionLabel || 'Tindak Lanjuti') + '</button>' +
+                    '<button type="button" class="btn btn--xs btn--primary" data-action="alarm-primary" data-alarm-id="' + esc(a.id) + '">' + esc(btnLabel) + '</button>' +
                     (!a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-snooze" data-alarm-id="' + esc(a.id) + '">Tunda 30 mnt</button>' : '') +
-                    (!a.acknowledged ? '<button type="button" class="btn btn--xs btn--ghost" data-action="alarm-ack" data-alarm-id="' + esc(a.id) + '">Tandai Selesai</button>' : '') +
+                    (!a.muted ? '<button type="button" class="btn btn--xs btn--ghost" data-action="alarm-ack" data-alarm-id="' + esc(a.id) + '">Tandai Selesai</button>' : '') +
+                    (a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-restore" data-alarm-id="' + esc(a.id) + '">Tampilkan Lagi</button>' : '') +
                   '</div>' +
                 '</div>' +
               '</div>'
@@ -843,20 +856,6 @@
     if (action === 'checkout-date') {
       _checkout.scheduleDate = target.value;
       OTW.app.render();
-      return true;
-    }
-    if (action === 'alarm-setting-expiry') {
-      var days = Math.max(1, Math.min(30, Math.floor(Number(target.value) || 2)));
-      var rExp = OTW.store.updateAlarmSettings({ expiryWarnDays: days });
-      if (rExp && rExp.ok === false) OTW.app.toast(rExp.error, 'danger');
-      else OTW.app.toast('Ambang peringatan expired diubah ke H-' + days + ' hari.');
-      return true;
-    }
-    if (action === 'alarm-setting-schedule') {
-      var mins = Math.max(15, Math.min(240, Math.floor(Number(target.value) || 60)));
-      var rSch = OTW.store.updateAlarmSettings({ scheduleLeadMinutes: mins });
-      if (rSch && rSch.ok === false) OTW.app.toast(rSch.error, 'danger');
-      else OTW.app.toast('Pengingat jadwal pengambilan diubah ke ' + mins + ' menit sebelumnya.');
       return true;
     }
     return false;
