@@ -21,45 +21,45 @@
   ];
 
   var DISTRIBUTOR_NAV = [
-    { id: 'dashboard', label: 'Dashboard Operasional', icon: 'dashboard', roles: ['admin', 'gudang', 'manajemen'] },
+    { id: 'dashboard', label: 'Ringkasan Utama', icon: 'dashboard', roles: ['admin', 'gudang', 'manajemen'] },
     { id: 'orders', label: 'Antrean Pesanan', icon: 'orders', roles: ['admin', 'gudang'] },
-    { id: 'inventory', label: 'Gudang, Batch & Expired', icon: 'inventory', roles: ['admin', 'gudang', 'manajemen'] },
+    { id: 'inventory', label: 'Stok & Expired Gudang', icon: 'inventory', roles: ['admin', 'gudang', 'manajemen'] },
     { id: 'schedule', label: 'Jadwal Pengambilan', icon: 'calendar', roles: ['admin', 'gudang'] },
     { id: 'outlets', label: '15 Mitra Tahu Go!', icon: 'store', roles: ['admin', 'manajemen'] },
     { id: 'reports', label: 'Laporan & Analitik', icon: 'chart', roles: ['admin', 'manajemen'] },
-    { id: 'alarms', label: 'Pusat Alarm Sistem', icon: 'bell', roles: ['admin', 'gudang', 'manajemen'] }
+    { id: 'alarms', label: 'Pusat Alarm', icon: 'bell', roles: ['admin', 'gudang', 'manajemen'] }
   ];
 
   var PAGE_TITLES = {
     reseller: {
-      dashboard: 'Ringkasan Operasional Outlet',
-      catalog: 'Katalog & Pemesanan Bahan Baku',
-      orders: 'Pesanan & Jadwal Pengambilan Saya',
-      'outlet-stock': 'Pantauan Stok & Expired Outlet (FEFO)',
-      alarms: 'Pusat Alarm & Pengaturan Outlet'
+      dashboard: 'Ringkasan Outlet',
+      catalog: 'Pesan Bahan Baku',
+      orders: 'Pesanan & Jadwal Saya',
+      'outlet-stock': 'Stok & Expired di Outlet',
+      alarms: 'Pusat Alarm Outlet'
     },
     distributor: {
-      dashboard: 'Dashboard Operasional Distributor',
-      orders: 'Antrean Pesanan & Reservasi Stok FEFO',
-      inventory: 'Manajemen Gudang, Batch & Kedaluwarsa',
-      schedule: 'Jadwal Pengambilan Depo & Rute Armada',
-      outlets: 'Direktori 15 Outlet Mitra Tahu Go! Surabaya',
-      reports: 'Riwayat Transaksi, Laporan & Analitik',
-      alarms: 'Pusat Alarm Sistem PT. OTW'
+      dashboard: 'Ringkasan Operasional PT. OTW',
+      orders: 'Antrean Pesanan Mitra',
+      inventory: 'Stok, Tanggal Expired & Harga',
+      schedule: 'Jadwal Pengambilan & Pengantaran',
+      outlets: 'Daftar 15 Outlet Mitra Surabaya',
+      reports: 'Laporan Transaksi & Analitik',
+      alarms: 'Pusat Alarm Sistem'
     }
   };
 
   var SUBROLE_META = {
-    admin: { short: 'ADMIN', label: 'Admin Operasional', desc: 'Konfirmasi pesanan, reservasi FEFO, katalog harga & laporan.' },
-    gudang: { short: 'GUDANG', label: 'Petugas Gudang', desc: 'Stok masuk/keluar, batch FEFO, musnahkan expired & serah terima.' },
-    manajemen: { short: 'MANAJEMEN', label: 'Manajemen (Read-Only)', desc: 'Pantau persediaan, 15 mitra, kinerja & ekspor laporan.' }
+    admin: { short: 'ADMIN', label: 'Admin Kantor', desc: 'Konfirmasi pesanan, atur harga & laporan' },
+    gudang: { short: 'GUDANG', label: 'Petugas Gudang', desc: 'Stok masuk/keluar, expired & serah terima' },
+    manajemen: { short: 'MANAJEMEN', label: 'Manajemen (Hanya Lihat)', desc: 'Pantau stok, 15 mitra & cetak laporan' }
   };
 
   function statusBadge(status, fulfillmentType) {
     var map = {
       menunggu: { cls: 'badge--warn', label: 'Menunggu Konfirmasi' },
-      diproses: { cls: 'badge--info', label: 'Diproses (Stok Direservasi)' },
-      siap: { cls: 'badge--accent', label: fulfillmentType === 'delivery' ? 'Dikirim Armada' : 'Siap Diambil di Depo' },
+      diproses: { cls: 'badge--info', label: 'Diproses (Stok Dikunci)' },
+      siap: { cls: 'badge--accent', label: fulfillmentType === 'delivery' ? 'Dikirim Armada' : 'Siap Diambil' },
       selesai: { cls: 'badge--safe', label: 'Selesai' },
       dibatalkan: { cls: 'badge--danger', label: 'Dibatalkan' }
     };
@@ -79,7 +79,7 @@
   function orderStepper(status, fulfillmentType) {
     var steps = [
       { key: 'menunggu', label: '1. Pesanan Masuk' },
-      { key: 'diproses', label: '2. Reservasi FEFO' },
+      { key: 'diproses', label: '2. Stok Dikunci' },
       { key: 'siap', label: fulfillmentType === 'delivery' ? '3. Dikirim' : '3. Siap Diambil' },
       { key: 'selesai', label: '4. Selesai' }
     ];
@@ -275,7 +275,7 @@
     var pageTitle = (PAGE_TITLES[session.role] && PAGE_TITLES[session.role][_activePage]) || 'OTW Supply';
 
     var urgentBanner = '';
-    if (visibleAlarms.active.length > 0 && _activePage !== 'alarms') {
+    if (visibleAlarms.active.length > 0 && _activePage === 'dashboard') {
       var topAlarm = visibleAlarms.active[0];
       var isCrit = topAlarm.severity === 'critical';
       urgentBanner = (
@@ -320,17 +320,17 @@
             '</div>' +
 
             '<div class="sidebar__context">' +
-              '<div class="sidebar__context-label">' + (isReseller ? 'Akun Mitra Terverifikasi' : esc(roleMeta.label)) + '</div>' +
+              '<div class="sidebar__context-label">' + (isReseller ? 'Outlet Mitra' : esc(roleMeta.label)) + '</div>' +
               '<div class="sidebar__context-name">' + esc(isReseller ? (activeOutlet ? activeOutlet.name : '-') : (session.userName || 'PT. OTW Maju Bersama')) + '</div>' +
               '<div class="sidebar__context-meta">' +
                 esc(isReseller
-                  ? (activeOutlet ? activeOutlet.code + ' · ' + activeOutlet.district + ' (' + activeOutlet.zone + ')' : '')
-                  : (session.email || roleMeta.desc)) +
+                  ? (activeOutlet ? activeOutlet.code + ' · ' + activeOutlet.district : '')
+                  : roleMeta.desc) +
               '</div>' +
             '</div>' +
 
             '<nav class="sidebar__nav">' +
-              '<div class="nav-section-title">Menu Hak Akses</div>' +
+              '<div class="nav-section-title">Menu</div>' +
               navItems.map(function (item) {
                 var badgeHtml = '';
                 if (item.id === 'alarms' && activeAlarmCount > 0) {
@@ -346,15 +346,6 @@
                   '</button>'
                 );
               }).join('') +
-
-              '<div class="card card--tight card--muted" style="margin-top:14px;padding:10px 11px;">' +
-                '<div class="text-xs fw-700" style="color:var(--ink-700);">' + ic('shield', 12) + ' Batasan Akses</div>' +
-                '<p class="text-xs text-muted" style="margin-top:4px;line-height:1.4;">' +
-                  esc(isReseller
-                    ? 'Hanya menampilkan data pesanan, jadwal, dan stok expired milik ' + (activeOutlet ? activeOutlet.name : 'outlet ini') + '.'
-                    : roleMeta.desc) +
-                '</p>' +
-              '</div>' +
             '</nav>' +
 
             '<div class="sidebar__footer">' +
@@ -756,17 +747,6 @@
     var action = target.getAttribute('data-action');
     if (!action) return;
 
-    if (action === 'auth-outlet-search') {
-      var pos = target.selectionStart;
-      OTW.viewsAuth.setSearch(target.value);
-      render();
-      var el = document.getElementById('auth-outlet-search');
-      if (el) {
-        el.focus();
-        try { el.setSelectionRange(pos, pos); } catch (err) {}
-      }
-      return;
-    }
     if (action === 'auth-pin-input') {
       OTW.viewsAuth.setPin(target.value);
       return;

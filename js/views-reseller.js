@@ -102,7 +102,7 @@
         '<section class="grid-main-aside">' +
           '<div class="card">' +
             '<div class="card__head">' +
-              '<div><h3 class="card__title">Pesanan &amp; Tiket Pengambilan Aktif</h3><p class="card__desc">Pantau status reservasi stok FEFO dan jadwal pengambilan di Depo Surabaya.</p></div>' +
+              '<div><h3 class="card__title">Pesanan &amp; Tiket Pengambilan Aktif</h3><p class="card__desc">Pantau status pesanan dan jadwal ambil barang di Depo Surabaya.</p></div>' +
               '<button type="button" class="btn btn--sm" data-action="nav-go" data-page="orders">Semua Pesanan</button>' +
             '</div>' +
             (activeOrders.length === 0 ? (
@@ -139,7 +139,7 @@
 
           '<div class="card">' +
             '<div class="card__head">' +
-              '<div><h3 class="card__title">Stok Outlet — Urut FEFO</h3><p class="card__desc">Gunakan bahan yang paling dekat batas expired lebih dahulu.</p></div>' +
+              '<div><h3 class="card__title">Stok di Outlet (Urut Expired)</h3><p class="card__desc">Pakai bahan yang paling dekat tanggal expired lebih dulu.</p></div>' +
               '<button type="button" class="btn btn--sm" data-action="nav-go" data-page="outlet-stock">Kelola</button>' +
             '</div>' +
             (myBatches.length === 0 ? (
@@ -163,7 +163,7 @@
                   '</div>' +
                   '<div class="row-wrap" style="margin-top:8px;">' +
                     (dLeft < 0
-                      ? '<button type="button" class="btn btn--xs btn--danger-soft" data-action="reseller-dispose-batch" data-batch-id="' + esc(b.id) + '">' + ic('trash', 12) + ' Musnahkan</button>'
+                      ? '<button type="button" class="btn btn--xs btn--danger-soft" data-action="reseller-dispose-batch" data-batch-id="' + esc(b.id) + '">' + ic('trash', 12) + ' Buang (Expired)</button>'
                       : '<button type="button" class="btn btn--xs btn--safe-soft" data-action="reseller-consume-batch" data-batch-id="' + esc(b.id) + '" data-qty="1">Pakai 1</button>') +
                     '<button type="button" class="btn btn--xs" data-action="reseller-quick-reorder" data-product-id="' + esc(b.productId) + '">Pesan Ulang</button>' +
                   '</div>' +
@@ -253,18 +253,24 @@
                   '<div class="stack-sm">' +
                     '<div><span class="product-card__price">' + esc(OTW.utils.formatRupiah(p.price)) + '</span> <span class="product-card__unit">/ ' + esc(p.unit) + '</span></div>' +
                     '<div class="product-card__meta">' +
-                      '<div class="product-card__meta-row"><span class="text-muted">Stok Bebas Gudang</span><strong class="mono">' + sm.available + ' ' + esc(p.unit) + '</strong></div>' +
-                      '<div class="product-card__meta-row"><span class="text-muted">Batch FEFO Terdekat</span><span class="mono">' + (sm.nearestExpiry ? esc(OTW.utils.formatDate(sm.nearestExpiry)) : '-') + '</span></div>' +
+                      '<div class="product-card__meta-row"><span class="text-muted">Stok Siap Dipesan</span><strong class="mono">' + sm.available + ' ' + esc(p.unit) + '</strong></div>' +
+                      '<div class="product-card__meta-row"><span class="text-muted">Expired Terdekat</span><span class="mono">' + (sm.nearestExpiry ? esc(OTW.utils.formatDate(sm.nearestExpiry)) : '-') + '</span></div>' +
                     '</div>' +
 
-                    '<div class="row-between">' +
-                      '<div class="qty-control">' +
-                        '<button type="button" class="qty-btn" data-action="cart-step" data-product-id="' + esc(p.id) + '" data-delta="-1"' + (qty <= 0 ? ' disabled' : '') + '>−</button>' +
-                        '<input class="qty-input" type="number" min="0" value="' + qty + '" data-action="cart-input" data-product-id="' + esc(p.id) + '" aria-label="Jumlah ' + esc(p.name) + '" />' +
-                        '<button type="button" class="qty-btn" data-action="cart-step" data-product-id="' + esc(p.id) + '" data-delta="1"' + (sm.available <= 0 ? ' disabled' : '') + '>+</button>' +
-                      '</div>' +
-                      (qty > 0 ? '<span class="mono text-xs fw-700">' + esc(OTW.utils.formatRupiah(qty * p.price)) + '</span>' : '<span class="text-xs text-muted">Belum dipilih</span>') +
-                    '</div>' +
+                    (qty === 0 ? (
+                      '<button type="button" class="btn btn--sm btn--full" data-action="cart-step" data-product-id="' + esc(p.id) + '" data-delta="1"' + (sm.available <= 0 ? ' disabled' : '') + '>' +
+                        ic('plus', 14) + (sm.available <= 0 ? ' Stok Habis' : ' Tambah ke Keranjang') +
+                      '</button>'
+                    ) : (
+                      '<div class="row-between">' +
+                        '<div class="qty-control">' +
+                          '<button type="button" class="qty-btn" data-action="cart-step" data-product-id="' + esc(p.id) + '" data-delta="-1">−</button>' +
+                          '<input class="qty-input" type="number" min="0" value="' + qty + '" data-action="cart-input" data-product-id="' + esc(p.id) + '" aria-label="Jumlah ' + esc(p.name) + '" />' +
+                          '<button type="button" class="qty-btn" data-action="cart-step" data-product-id="' + esc(p.id) + '" data-delta="1"' + (sm.available <= 0 ? ' disabled' : '') + '>+</button>' +
+                        '</div>' +
+                        '<span class="mono text-xs fw-700">' + esc(OTW.utils.formatRupiah(qty * p.price)) + '</span>' +
+                      '</div>'
+                    )) +
                     (isOver ? '<div class="qty-error">' + ic('alert', 12) + ' Stok kurang! Maksimal tersedia ' + sm.available + ' ' + esc(p.unit) + '. Ubah jumlah pesanan.</div>' : '') +
                   '</div>' +
                 '</article>'
@@ -355,7 +361,9 @@
               '<button type="button" class="btn btn--primary btn--full" style="padding:11px 14px;" data-action="reseller-submit-order"' + (cartEntries.length === 0 || hasStockViolation ? ' disabled' : '') + '>' +
                 ic('check', 15) + ' Kirim Pesanan ke PT. OTW' +
               '</button>' +
-              (hasStockViolation ? '<p class="qty-error" style="text-align:center;">Perbaiki jumlah barang yang melebihi stok gudang terlebih dahulu.</p>' : '') +
+              (hasStockViolation
+                ? '<p class="qty-error" style="text-align:center;">Kurangi jumlah bahan yang melebihi stok gudang terlebih dahulu.</p>'
+                : (cartEntries.length === 0 ? '<p class="text-xs text-muted" style="text-align:center;">Klik "+ Tambah ke Keranjang" di sebelah kiri untuk mulai memesan.</p>' : '')) +
             '</div>' +
           '</aside>' +
         '</div>' +
@@ -428,7 +436,7 @@
 
               '<div class="table-wrap" style="margin-bottom:12px;">' +
                 '<table class="table">' +
-                  '<thead><tr><th>Bahan Baku</th><th>Qty</th><th>Batch FEFO &amp; Expired</th><th class="td-right">Subtotal</th></tr></thead>' +
+                  '<thead><tr><th>Bahan Baku</th><th>Jumlah</th><th>Kode Stok &amp; Tgl Expired</th><th class="td-right">Subtotal</th></tr></thead>' +
                   '<tbody>' +
                     o.items.map(function (it) {
                       var prd = OTW.store.getProductById(it.productId);
@@ -436,7 +444,7 @@
                         ? it.allocations.map(function (a) {
                           return '<span class="badge badge--neutral mono">' + esc(a.batchCode) + ' (' + a.qty + ') · Exp ' + esc(OTW.utils.formatDate(a.expiryDate)) + '</span>';
                         }).join(' ')
-                        : '<span class="text-xs text-muted">Dialokasikan saat Admin konfirmasi</span>';
+                        : '<span class="text-xs text-muted">Dipilihkan otomatis saat Admin konfirmasi</span>';
                       return (
                         '<tr>' +
                           '<td class="fw-700">' + esc(prd ? prd.name : it.productId) + '</td>' +
@@ -457,7 +465,7 @@
                 '<button type="button" class="btn btn--sm" data-action="print-order" data-order-id="' + esc(o.id) + '">' + ic('print', 14) + ' Cetak Bukti / Tiket</button>' +
                 (canReschedule ? '<button type="button" class="btn btn--sm" data-action="open-reschedule-modal" data-order-id="' + esc(o.id) + '">' + ic('calendar', 14) + ' Ubah Jadwal</button>' : '') +
                 (canCancel ? '<button type="button" class="btn btn--sm btn--danger-soft" data-action="reseller-cancel-order" data-order-id="' + esc(o.id) + '">Batalkan Pesanan</button>' : '') +
-                (o.status === 'siap' ? '<button type="button" class="btn btn--sm btn--primary" data-action="reseller-complete-order" data-order-id="' + esc(o.id) + '">' + ic('check', 14) + ' Konfirmasi Diterima (Masuk Stok Outlet)</button>' : '') +
+                (o.status === 'siap' ? '<button type="button" class="btn btn--sm btn--primary" data-action="reseller-complete-order" data-order-id="' + esc(o.id) + '">' + ic('check', 14) + ' Konfirmasi Diterima</button>' : '') +
               '</div>' +
             '</article>'
           );
@@ -486,14 +494,14 @@
       '<div class="stack-md">' +
         '<section class="kpi-grid">' +
           '<div class="kpi-card' + (expCount ? ' kpi-card--danger' : '') + '">' +
-            '<div class="kpi-card__top"><span class="kpi-card__label">Kadaluwarsa (Wajib Musnahkan)</span><span class="kpi-card__icon">' + ic('trash', 16) + '</span></div>' +
+            '<div class="kpi-card__top"><span class="kpi-card__label">Sudah Expired (Wajib Buang)</span><span class="kpi-card__icon">' + ic('trash', 16) + '</span></div>' +
             '<div class="kpi-card__value">' + expCount + '</div>' +
-            '<div class="kpi-card__meta">Batch melewati tanggal expired</div>' +
+            '<div class="kpi-card__meta">Batch melewati tanggal kedaluwarsa</div>' +
           '</div>' +
           '<div class="kpi-card' + (soonCount ? ' kpi-card--warn' : '') + '">' +
-            '<div class="kpi-card__top"><span class="kpi-card__label">Prioritas Pakai (≤ 2 Hari)</span><span class="kpi-card__icon">' + ic('clock', 16) + '</span></div>' +
+            '<div class="kpi-card__top"><span class="kpi-card__label">Segera Expired (≤ 2 Hari)</span><span class="kpi-card__icon">' + ic('clock', 16) + '</span></div>' +
             '<div class="kpi-card__value">' + soonCount + '</div>' +
-            '<div class="kpi-card__meta">Habiskan duluan sesuai prinsip FEFO</div>' +
+            '<div class="kpi-card__meta">Pakai lebih dulu agar tidak terbuang</div>' +
           '</div>' +
           '<div class="kpi-card">' +
             '<div class="kpi-card__top"><span class="kpi-card__label">Batch Aman (&gt; 2 Hari)</span><span class="kpi-card__icon">' + ic('checkCircle', 16) + '</span></div>' +
@@ -525,7 +533,7 @@
           ) : (
             '<div class="table-wrap">' +
               '<table class="table">' +
-                '<thead><tr><th>Kode Batch</th><th>Bahan Baku</th><th>Asal Pesanan</th><th>Sisa Qty</th><th>Tanggal Expired</th><th>Status FEFO</th><th class="td-right">Aksi</th></tr></thead>' +
+                '<thead><tr><th>Kode Batch</th><th>Bahan Baku</th><th>Dari Pesanan</th><th>Sisa</th><th>Tgl Expired</th><th>Status Kedaluwarsa</th><th class="td-right">Aksi</th></tr></thead>' +
                 '<tbody>' +
                   rows.map(function (b) {
                     var prd = OTW.store.getProductById(b.productId);
@@ -543,8 +551,8 @@
                           (b.status === 'aktif' ? (
                             '<div class="row-wrap" style="justify-content:flex-end;">' +
                               (dLeft >= 0 ? '<button type="button" class="btn btn--xs btn--safe-soft" data-action="reseller-consume-batch" data-batch-id="' + esc(b.id) + '" data-qty="1">Pakai 1</button>' : '') +
-                              (dLeft >= 0 ? '<button type="button" class="btn btn--xs" data-action="reseller-consume-all" data-batch-id="' + esc(b.id) + '">Habis</button>' : '') +
-                              '<button type="button" class="btn btn--xs btn--danger-soft" data-action="reseller-dispose-batch" data-batch-id="' + esc(b.id) + '">Musnahkan</button>' +
+                              (dLeft >= 0 ? '<button type="button" class="btn btn--xs" data-action="reseller-consume-all" data-batch-id="' + esc(b.id) + '">Sudah Habis</button>' : '') +
+                              '<button type="button" class="btn btn--xs btn--danger-soft" data-action="reseller-dispose-batch" data-batch-id="' + esc(b.id) + '">Buang</button>' +
                               '<button type="button" class="btn btn--xs btn--primary" data-action="reseller-quick-reorder" data-product-id="' + esc(b.productId) + '">Pesan Ulang</button>' +
                             '</div>'
                           ) : '<span class="text-xs text-muted">Selesai dicatat</span>') +
