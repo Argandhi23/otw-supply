@@ -104,10 +104,10 @@ Menampilkan kapasitas 3 sesi pengambilan di Depo Nginden Semolo (*Pagi/Siang/Sor
 
 ![Jadwal Pengambilan Depo](screenshots/11-gudang-jadwal-pengambilan.png)
 
-### 3.11 Pusat Alarm Sistem & Simulasi Demo
-Memantau 3 pemicu (**Stok Minimum**, **Expired / FEFO**, **Jadwal Ambil**), pengaturan ambang batas hari/menit, kontrol bunyi alarm (Web Audio API), *Tunda 30 mnt*, serta **Panel Simulasi Alarm Kritis** untuk demo dosen.
+### 3.11 Pusat Alarm Sistem
+Memantau 3 kondisi otomatis dari data nyata (**Stok Minimum**, **Expired / FEFO**, **Jadwal Ambil**), lengkap dengan ringkasan status (Kritis/Waspada), pengaturan ambang batas hari/menit, kontrol bunyi alarm (Web Audio API), dan aksi *Tunda 30 mnt* / *Tandai Selesai*.
 
-![Pusat Alarm & Simulasi Demo](screenshots/12-gudang-pusat-alarm-simulasi.png)
+![Pusat Alarm Sistem](screenshots/12-gudang-pusat-alarm-simulasi.png)
 
 ### 3.12 Portal Manajemen — Mode Pantau (Read-Only)
 Akun Manajemen hanya dapat memantau data operasional secara real-time tanpa tombol pengubah transaksi/stok.
