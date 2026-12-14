@@ -33,6 +33,9 @@
 
   function renderExpiryDistribution(state) {
     var esc = OTW.utils.escapeHtml;
+    var warnDays = OTW.store && OTW.store.getAlarmSettings
+      ? OTW.store.getAlarmSettings('distributor', state).expiryWarnDays
+      : 2;
     var expired = 0;
     var urgent = 0;
     var safe = 0;
@@ -41,7 +44,7 @@
       if (b.disposed || b.qty <= 0) return;
       var d = OTW.utils.daysUntil(b.expiryDate);
       if (d < 0) expired += b.qty;
-      else if (d <= 2) urgent += b.qty;
+      else if (d <= warnDays) urgent += b.qty;
       else safe += b.qty;
     });
 
@@ -53,13 +56,13 @@
     return (
       '<div class="stack-sm">' +
         '<div style="display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--bg-subtle);border:1px solid var(--border);">' +
-          (pSaf > 0 ? '<div style="width:' + pSaf + '%;background:#1B5E3A;" title="Stok Aman (>2 hari)"></div>' : '') +
-          (pUrg > 0 ? '<div style="width:' + pUrg + '%;background:#D97706;" title="Segera Expired (<=2 hari)"></div>' : '') +
-          (pExp > 0 ? '<div style="width:' + pExp + '%;background:#B91C1C;" title="Kadaluwarsa"></div>' : '') +
+          (pSaf > 0 ? '<div style="width:' + pSaf + '%;background:#1B5E3A;" title="Stok Aman (>' + warnDays + ' hari)"></div>' : '') +
+          (pUrg > 0 ? '<div style="width:' + pUrg + '%;background:#D97706;" title="Segera Expired (≤' + warnDays + ' hari)"></div>' : '') +
+          (pExp > 0 ? '<div style="width:' + pExp + '%;background:#B91C1C;" title="Sudah Expired"></div>' : '') +
         '</div>' +
         '<div class="row-wrap" style="justify-content:space-between;font-size:12px;">' +
-          '<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1B5E3A;margin-right:6px;"></span>Aman (&gt;2 hr): <strong class="mono">' + esc(safe) + '</strong></span>' +
-          '<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#D97706;margin-right:6px;"></span>Segera Exp: <strong class="mono">' + esc(urgent) + '</strong></span>' +
+          '<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1B5E3A;margin-right:6px;"></span>Aman (&gt;' + warnDays + ' hr): <strong class="mono">' + esc(safe) + '</strong></span>' +
+          '<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#D97706;margin-right:6px;"></span>Segera Exp (≤' + warnDays + ' hr): <strong class="mono">' + esc(urgent) + '</strong></span>' +
           '<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#B91C1C;margin-right:6px;"></span>Expired: <strong class="mono">' + esc(expired) + '</strong></span>' +
         '</div>' +
       '</div>'

@@ -78,7 +78,7 @@
 
   function resetDemoData(keepSession, baseNow) {
     if (keepSession && _state && _state.session) {
-      var guard = checkGuard(['demo:reset'], 'Akses ditolak: reset data simulasi di dalam portal hanya untuk Admin Operasional.');
+      var guard = checkGuard(['demo:reset'], 'Akses ditolak: reset data simulasi di dalam portal hanya untuk Admin Kantor.');
       if (guard) return guard;
     }
     var prevSession = keepSession && _state ? clone(_state.session) : null;
@@ -99,7 +99,8 @@
       'order:complete_own',
       'order:reschedule_own',
       'outlet:stock_manage',
-      'alarm:configure'
+      'alarm:configure',
+      'alarm:manage'
     ],
     admin: [
       'order:confirm',
@@ -110,6 +111,7 @@
       'report:view',
       'report:export',
       'alarm:configure',
+      'alarm:manage',
       'demo:reset'
     ],
     gudang: [
@@ -117,7 +119,7 @@
       'order:complete_dist',
       'order:reschedule_any',
       'inventory:mutate',
-      'alarm:configure'
+      'alarm:manage'
     ],
     manajemen: [
       'outlets:view',
@@ -401,7 +403,7 @@
   }
 
   function confirmOrder(orderId, actorLabel, baseNow) {
-    var guard = checkGuard(['order:confirm'], 'Akses ditolak: konfirmasi & reservasi stok FEFO hanya dapat dilakukan oleh Admin Operasional.');
+    var guard = checkGuard(['order:confirm'], 'Akses ditolak: konfirmasi pesanan dan penguncian stok hanya dapat dilakukan oleh Admin Kantor.');
     if (guard) return guard;
     var s = getState();
     var order = s.orders.find(function (o) { return o.id === orderId; });
@@ -443,7 +445,7 @@
       if (remainingToAllocate > 0) {
         return {
           ok: false,
-          error: 'Gagal alokasi batch FEFO untuk ' + (product ? product.name : item.productId) + '.'
+          error: 'Gagal mengalokasikan batch stok untuk ' + (product ? product.name : item.productId) + '.'
         };
       }
       plannedAllocations.push({ itemIndex: i, allocations: itemAllocs });
@@ -464,7 +466,7 @@
             batchCode: alloc.batchCode,
             qty: alloc.qty,
             actor: actorLabel || 'Admin OTW',
-            note: 'Reservasi FEFO pesanan ' + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')'
+            note: 'Stok dikunci untuk pesanan ' + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')'
           });
         }
       });
@@ -550,7 +552,7 @@
   }
 
   function cancelOrder(orderId, reason, actorLabel, baseNow) {
-    var guard = checkGuard(['order:cancel_any', 'order:cancel_own'], 'Akses ditolak: hanya Admin Operasional atau Mitra pemesan yang dapat membatalkan pesanan.');
+    var guard = checkGuard(['order:cancel_any', 'order:cancel_own'], 'Akses ditolak: hanya Admin Kantor atau Mitra pemesan yang dapat membatalkan pesanan.');
     if (guard) return guard;
     var s = getState();
     var order = s.orders.find(function (o) { return o.id === orderId; });
@@ -579,7 +581,7 @@
             batchCode: alloc.batchCode,
             qty: alloc.qty,
             actor: actorLabel || 'Admin OTW',
-            note: 'Rilis reservasi dari pembatalan ' + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')'
+            note: 'Stok dikembalikan dari pembatalan ' + order.id + ' (' + (outlet ? outlet.name : order.outletId) + ')'
           });
         });
         item.allocations = [];
@@ -678,14 +680,14 @@
   }
 
   function disposeWarehouseBatch(batchId, reason, actorLabel) {
-    var guard = checkGuard(['inventory:mutate'], 'Akses ditolak: pemusnahan batch kadaluwarsa hanya wewenang Petugas Gudang.');
+    var guard = checkGuard(['inventory:mutate'], 'Akses ditolak: pembuangan stok expired hanya wewenang Petugas Gudang.');
     if (guard) return guard;
     var s = getState();
     var batch = s.warehouseBatches.find(function (b) { return b.id === batchId; });
-    if (!batch || batch.disposed) return { ok: false, error: 'Batch tidak ditemukan atau sudah dimusnahkan.' };
+    if (!batch || batch.disposed) return { ok: false, error: 'Batch tidak ditemukan atau sudah dibuang.' };
     var freeQty = Math.max(0, batch.qty - (batch.reservedQty || 0));
     if (freeQty <= 0) {
-      return { ok: false, error: 'Batch sedang direservasi penuh untuk pesanan aktif.' };
+      return { ok: false, error: 'Batch sedang dikunci penuh untuk pesanan aktif.' };
     }
 
     batch.qty -= freeQty;
@@ -699,7 +701,7 @@
       batchCode: batch.batchCode,
       qty: freeQty,
       actor: actorLabel || 'Petugas Gudang',
-      note: (reason || 'Pemusnahan batch kedaluwarsa / tidak layak edar').trim()
+      note: (reason || 'Pembuangan stok expired / tidak layak pakai').trim()
     });
 
     persist();
@@ -716,7 +718,7 @@
     var n = Math.floor(Number(qty));
     var freeQty = Math.max(0, batch.qty - (batch.reservedQty || 0));
     if (!n || n <= 0 || n > freeQty) {
-      return { ok: false, error: 'Jumlah keluar harus antara 1 sampai ' + freeQty + ' (stok bebas non-reservasi).' };
+      return { ok: false, error: 'Jumlah keluar harus antara 1 sampai ' + freeQty + ' (stok siap pakai).' };
     }
     batch.qty -= n;
     if (batch.qty <= 0 && (batch.reservedQty || 0) <= 0) {
@@ -736,7 +738,7 @@
   }
 
   function updateProduct(productId, patch) {
-    var guard = checkGuard(['product:manage'], 'Akses ditolak: pengelolaan produk & harga jual hanya wewenang Admin Operasional.');
+    var guard = checkGuard(['product:manage'], 'Akses ditolak: pengelolaan produk & harga jual hanya wewenang Admin Kantor.');
     if (guard) return guard;
     var s = getState();
     var product = getProductById(productId);
@@ -752,7 +754,7 @@
   }
 
   function addProduct(payload) {
-    var guard = checkGuard(['product:manage'], 'Akses ditolak: penambahan produk katalog hanya wewenang Admin Operasional.');
+    var guard = checkGuard(['product:manage'], 'Akses ditolak: penambahan bahan katalog hanya wewenang Admin Kantor.');
     if (guard) return guard;
     var s = getState();
     var name = (payload.name || '').trim();
@@ -801,7 +803,7 @@
   }
 
   function disposeOutletBatch(outletBatchId) {
-    var guard = checkGuard(['outlet:stock_manage'], 'Akses ditolak: pemusnahan stok outlet hanya dapat dicatat oleh Mitra outlet terkait.');
+    var guard = checkGuard(['outlet:stock_manage'], 'Akses ditolak: pembuangan stok outlet hanya dapat dicatat oleh Mitra outlet terkait.');
     if (guard) return guard;
     var s = getState();
     var ob = s.outletBatches.find(function (b) { return b.id === outletBatchId; });
@@ -816,25 +818,123 @@
     return { ok: true };
   }
 
-  // ---------- Alarm Settings, Snooze & Acknowledge ----------
+  // ---------- Alarm Settings, Sound Preferences, Snooze & Acknowledge ----------
+  function ensureAlarmSettingsShape(s) {
+    var raw = s.alarmSettings || {};
+    var legacyExp = raw.expiryWarnDays !== undefined ? Math.max(1, Math.min(14, Math.floor(Number(raw.expiryWarnDays) || 2))) : 2;
+    var legacySched = raw.scheduleLeadMinutes !== undefined ? Math.max(15, Math.min(240, Math.floor(Number(raw.scheduleLeadMinutes) || 60))) : 60;
+
+    if (!raw.distributor || typeof raw.distributor !== 'object') {
+      raw.distributor = { expiryWarnDays: legacyExp, scheduleLeadMinutes: legacySched };
+    }
+    if (!raw.outlets || typeof raw.outlets !== 'object') {
+      raw.outlets = {};
+    }
+    if (!raw.soundPrefs || typeof raw.soundPrefs !== 'object') {
+      raw.soundPrefs = {};
+    }
+    s.alarmSettings = raw;
+    return raw;
+  }
+
+  function resolveAlarmScopeKey(scopeKey, stateOverride) {
+    if (scopeKey) return scopeKey;
+    var s = stateOverride || getState();
+    if (s.session && s.session.role === 'reseller' && s.session.outletId) {
+      return s.session.outletId;
+    }
+    return 'distributor';
+  }
+
+  function resolveSoundAccountKey(accountKey, stateOverride) {
+    if (accountKey) return accountKey;
+    var s = stateOverride || getState();
+    if (!s.session) return 'default';
+    if (s.session.role === 'reseller' && s.session.outletId) return s.session.outletId;
+    return s.session.subRole || 'admin';
+  }
+
+  function getAlarmSettings(scopeKey, stateOverride) {
+    var s = stateOverride || getState();
+    var cfg = ensureAlarmSettingsShape(s);
+    var key = resolveAlarmScopeKey(scopeKey, s);
+    var bucket = key === 'distributor' ? cfg.distributor : (cfg.outlets[key] || null);
+    var exp = bucket && bucket.expiryWarnDays !== undefined ? Number(bucket.expiryWarnDays) : 2;
+    var sched = bucket && bucket.scheduleLeadMinutes !== undefined ? Number(bucket.scheduleLeadMinutes) : 60;
+    return {
+      expiryWarnDays: Math.max(1, Math.min(14, Math.floor(exp || 2))),
+      scheduleLeadMinutes: Math.max(15, Math.min(240, Math.floor(sched || 60))),
+      soundEnabled: isAlarmSoundEnabled(null, s)
+    };
+  }
+
+  function isAlarmSoundEnabled(accountKey, stateOverride) {
+    var s = stateOverride || getState();
+    var cfg = ensureAlarmSettingsShape(s);
+    var key = resolveSoundAccountKey(accountKey, s);
+    if (cfg.soundPrefs[key] !== undefined) {
+      return cfg.soundPrefs[key] !== false;
+    }
+    return cfg.soundEnabled !== false;
+  }
+
   function updateAlarmSettings(partial) {
     var s = getState();
-    // Sound toggle is personal UI preference; threshold changes require alarm:configure
+    var cfg = ensureAlarmSettingsShape(s);
     var changingThresholds = partial.expiryWarnDays !== undefined || partial.scheduleLeadMinutes !== undefined;
+
     if (changingThresholds) {
-      var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak mengubah ambang alarm.');
+      var subRole = getActiveSubRole();
+      var deniedMsg = subRole === 'gudang'
+        ? 'Akses ditolak: ambang batas alarm PT. OTW hanya dapat diubah oleh Admin Kantor.'
+        : 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat mengubah ambang alarm.';
+      var guard = checkGuard(['alarm:configure'], deniedMsg);
       if (guard) return guard;
+
+      var scopeKey = resolveAlarmScopeKey(null, s);
+      var current = getAlarmSettings(scopeKey, s);
+      var nextBucket = {
+        expiryWarnDays: partial.expiryWarnDays !== undefined
+          ? Math.max(1, Math.min(14, Math.floor(Number(partial.expiryWarnDays) || current.expiryWarnDays)))
+          : current.expiryWarnDays,
+        scheduleLeadMinutes: partial.scheduleLeadMinutes !== undefined
+          ? Math.max(15, Math.min(240, Math.floor(Number(partial.scheduleLeadMinutes) || current.scheduleLeadMinutes)))
+          : current.scheduleLeadMinutes
+      };
+
+      if (scopeKey === 'distributor') {
+        cfg.distributor = nextBucket;
+      } else {
+        cfg.outlets[scopeKey] = nextBucket;
+      }
     }
-    s.alarmSettings = Object.assign({}, s.alarmSettings, partial);
+
+    if (partial.soundEnabled !== undefined) {
+      var accKey = resolveSoundAccountKey(null, s);
+      cfg.soundPrefs[accKey] = !!partial.soundEnabled;
+    }
+
     persist();
     notify();
-    return { ok: true };
+    return { ok: true, settings: getAlarmSettings(null, s) };
+  }
+
+  function ensureAlarmInCallerScope(s, alarmId) {
+    if (!s.session || !OTW.alarmEngine) return null;
+    var vis = OTW.alarmEngine.getVisibleAlarms(s, s.session.role, s.session.outletId);
+    var found = vis.all.some(function (a) { return a.id === alarmId; });
+    if (!found) {
+      return { ok: false, error: 'Akses ditolak: alarm ini bukan bagian dari akun atau outlet Anda.' };
+    }
+    return null;
   }
 
   function snoozeAlarm(alarmId, minutes) {
-    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat menunda alarm.');
+    var guard = checkGuard(['alarm:manage'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat menunda alarm.');
     if (guard) return guard;
     var s = getState();
+    var scopeErr = ensureAlarmInCallerScope(s, alarmId);
+    if (scopeErr) return scopeErr;
     s.alarmState = s.alarmState || { snoozedUntil: {}, acknowledgedIds: [] };
     s.alarmState.snoozedUntil[alarmId] = Date.now() + (minutes || 30) * 60000;
     s.alarmState.acknowledgedIds = (s.alarmState.acknowledgedIds || []).filter(function (id) { return id !== alarmId; });
@@ -844,9 +944,11 @@
   }
 
   function acknowledgeAlarm(alarmId) {
-    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat menandai selesai alarm.');
+    var guard = checkGuard(['alarm:manage'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat menandai selesai alarm.');
     if (guard) return guard;
     var s = getState();
+    var scopeErr = ensureAlarmInCallerScope(s, alarmId);
+    if (scopeErr) return scopeErr;
     s.alarmState = s.alarmState || { snoozedUntil: {}, acknowledgedIds: [] };
     if (s.alarmState.snoozedUntil && s.alarmState.snoozedUntil[alarmId]) {
       delete s.alarmState.snoozedUntil[alarmId];
@@ -860,9 +962,11 @@
   }
 
   function restoreAlarm(alarmId) {
-    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat mengubah status alarm.');
+    var guard = checkGuard(['alarm:manage'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat mengubah status alarm.');
     if (guard) return guard;
     var s = getState();
+    var scopeErr = ensureAlarmInCallerScope(s, alarmId);
+    if (scopeErr) return scopeErr;
     s.alarmState = s.alarmState || { snoozedUntil: {}, acknowledgedIds: [] };
     if (s.alarmState.snoozedUntil && s.alarmState.snoozedUntil[alarmId]) {
       delete s.alarmState.snoozedUntil[alarmId];
@@ -874,10 +978,23 @@
   }
 
   function clearAlarmDismissals() {
-    var guard = checkGuard(['alarm:configure'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat mengubah status alarm.');
+    var guard = checkGuard(['alarm:manage'], 'Akses ditolak: akun Manajemen bersifat Hanya Lihat dan tidak dapat mengubah status alarm.');
     if (guard) return guard;
     var s = getState();
-    s.alarmState = { snoozedUntil: {}, acknowledgedIds: [] };
+    s.alarmState = s.alarmState || { snoozedUntil: {}, acknowledgedIds: [] };
+    if (s.session && OTW.alarmEngine) {
+      var vis = OTW.alarmEngine.getVisibleAlarms(s, s.session.role, s.session.outletId);
+      var ownedIds = {};
+      vis.all.forEach(function (a) { ownedIds[a.id] = true; });
+      Object.keys(s.alarmState.snoozedUntil || {}).forEach(function (id) {
+        if (ownedIds[id]) delete s.alarmState.snoozedUntil[id];
+      });
+      s.alarmState.acknowledgedIds = (s.alarmState.acknowledgedIds || []).filter(function (id) {
+        return !ownedIds[id];
+      });
+    } else {
+      s.alarmState = { snoozedUntil: {}, acknowledgedIds: [] };
+    }
     persist();
     notify();
     return { ok: true };
@@ -947,6 +1064,8 @@
     addProduct: addProduct,
     consumeOutletBatch: consumeOutletBatch,
     disposeOutletBatch: disposeOutletBatch,
+    getAlarmSettings: getAlarmSettings,
+    isAlarmSoundEnabled: isAlarmSoundEnabled,
     updateAlarmSettings: updateAlarmSettings,
     snoozeAlarm: snoozeAlarm,
     acknowledgeAlarm: acknowledgeAlarm,

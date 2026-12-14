@@ -46,9 +46,12 @@
     var activeOrders = myOrders.filter(function (o) { return o.status === 'menunggu' || o.status === 'diproses' || o.status === 'siap'; });
     var nextPickup = activeOrders.find(function (o) { return o.status === 'siap'; }) || activeOrders[0] || null;
 
+    var outletCfg = OTW.store.getAlarmSettings(outlet.id, state);
+    var warnDays = outletCfg.expiryWarnDays;
+
     var myBatches = state.outletBatches.filter(function (b) { return b.outletId === outlet.id && b.status === 'aktif' && b.qty > 0; });
     myBatches.sort(function (a, b) { return a.expiryDate.localeCompare(b.expiryDate); });
-    var urgentBatches = myBatches.filter(function (b) { return OTW.utils.daysUntil(b.expiryDate) <= 2; });
+    var urgentBatches = myBatches.filter(function (b) { return OTW.utils.daysUntil(b.expiryDate) <= warnDays; });
 
     var totalSpent = myOrders
       .filter(function (o) { return o.status !== 'dibatalkan'; })
@@ -83,14 +86,14 @@
             '<div class="kpi-card__meta">Menunggu / Diproses / Siap Ambil</div>' +
           '</div>' +
           '<div class="kpi-card">' +
-            '<div class="kpi-card__top"><span class="kpi-card__label">Jadwal Ambil Berikutnya</span><span class="kpi-card__icon">' + ic('calendar', 16) + '</span></div>' +
+            '<div class="kpi-card__top"><span class="kpi-card__label">Jadwal Berikutnya</span><span class="kpi-card__icon">' + ic('calendar', 16) + '</span></div>' +
             '<div class="kpi-card__value" style="font-size:17px;">' + esc(nextPickup ? OTW.utils.formatDate(nextPickup.scheduleDate) : 'Belum Ada') + '</div>' +
-            '<div class="kpi-card__meta">' + esc(nextPickup && nextSlot ? (nextSlot.label + ' (' + nextSlot.start + '–' + nextSlot.end + ') · ' + nextPickup.pickupCode) : 'Pesan bahan untuk jadwalkan pickup') + '</div>' +
+            '<div class="kpi-card__meta">' + esc(nextPickup && nextSlot ? (nextSlot.label + ' (' + nextSlot.start + '–' + nextSlot.end + ') · ' + nextPickup.pickupCode) : 'Pesan bahan untuk atur jadwal ambil/antar') + '</div>' +
           '</div>' +
           '<div class="kpi-card' + (urgentBatches.length ? ' kpi-card--danger' : '') + '">' +
             '<div class="kpi-card__top"><span class="kpi-card__label">Stok Outlet Segera Expired</span><span class="kpi-card__icon">' + ic('alert', 16) + '</span></div>' +
             '<div class="kpi-card__value">' + urgentBatches.length + '</div>' +
-            '<div class="kpi-card__meta">' + (urgentBatches.length ? 'Batch ≤ 2 hari / kadaluwarsa di gerobak' : 'Seluruh batch outlet dalam kondisi aman') + '</div>' +
+            '<div class="kpi-card__meta">' + (urgentBatches.length ? 'Batch ≤ ' + warnDays + ' hari / sudah expired di outlet' : 'Seluruh stok outlet dalam kondisi aman') + '</div>' +
           '</div>' +
           '<div class="kpi-card">' +
             '<div class="kpi-card__top"><span class="kpi-card__label">Total Nilai Belanja</span><span class="kpi-card__icon">' + ic('chart', 16) + '</span></div>' +
@@ -152,7 +155,7 @@
               var prd = OTW.store.getProductById(b.productId);
               var dLeft = OTW.utils.daysUntil(b.expiryDate);
               return (
-                '<div class="card card--tight" style="' + (dLeft < 0 ? 'border-color:var(--danger-border);background:#FFF9F9;' : (dLeft <= 1 ? 'border-color:var(--warn-border);background:#FFFDF4;' : '')) + '">' +
+                '<div class="card card--tight" style="' + (dLeft < 0 ? 'border-color:var(--danger-border);background:#FFF9F9;' : (dLeft <= warnDays ? 'border-color:var(--warn-border);background:#FFFDF4;' : '')) + '">' +
                   '<div class="row-between">' +
                     '<span class="fw-700 text-sm">' + esc(prd ? prd.name : b.productId) + '</span>' +
                     OTW.app.expiryBadge(b.expiryDate) +
@@ -484,8 +487,10 @@
 
     active.sort(function (a, b) { return a.expiryDate.localeCompare(b.expiryDate); });
 
+    var warnDays = OTW.store.getAlarmSettings(outlet.id, state).expiryWarnDays;
+
     var expCount = active.filter(function (b) { return OTW.utils.daysUntil(b.expiryDate) < 0; }).length;
-    var soonCount = active.filter(function (b) { var d = OTW.utils.daysUntil(b.expiryDate); return d >= 0 && d <= 2; }).length;
+    var soonCount = active.filter(function (b) { var d = OTW.utils.daysUntil(b.expiryDate); return d >= 0 && d <= warnDays; }).length;
     var safeCount = active.length - expCount - soonCount;
 
     var rows = _outletStockTab === 'aktif' ? active : history;
@@ -496,20 +501,20 @@
           '<div class="kpi-card' + (expCount ? ' kpi-card--danger' : '') + '">' +
             '<div class="kpi-card__top"><span class="kpi-card__label">Sudah Expired (Wajib Buang)</span><span class="kpi-card__icon">' + ic('trash', 16) + '</span></div>' +
             '<div class="kpi-card__value">' + expCount + '</div>' +
-            '<div class="kpi-card__meta">Batch melewati tanggal kedaluwarsa</div>' +
+            '<div class="kpi-card__meta">Batch melewati tanggal expired</div>' +
           '</div>' +
           '<div class="kpi-card' + (soonCount ? ' kpi-card--warn' : '') + '">' +
-            '<div class="kpi-card__top"><span class="kpi-card__label">Segera Expired (≤ 2 Hari)</span><span class="kpi-card__icon">' + ic('clock', 16) + '</span></div>' +
+            '<div class="kpi-card__top"><span class="kpi-card__label">Segera Expired (≤ ' + warnDays + ' Hari)</span><span class="kpi-card__icon">' + ic('clock', 16) + '</span></div>' +
             '<div class="kpi-card__value">' + soonCount + '</div>' +
             '<div class="kpi-card__meta">Pakai lebih dulu agar tidak terbuang</div>' +
           '</div>' +
           '<div class="kpi-card">' +
-            '<div class="kpi-card__top"><span class="kpi-card__label">Batch Aman (&gt; 2 Hari)</span><span class="kpi-card__icon">' + ic('checkCircle', 16) + '</span></div>' +
+            '<div class="kpi-card__top"><span class="kpi-card__label">Batch Aman (&gt; ' + warnDays + ' Hari)</span><span class="kpi-card__icon">' + ic('checkCircle', 16) + '</span></div>' +
             '<div class="kpi-card__value">' + safeCount + '</div>' +
             '<div class="kpi-card__meta">Siap dipakai operasional harian</div>' +
           '</div>' +
           '<div class="kpi-card">' +
-            '<div class="kpi-card__top"><span class="kpi-card__label">Riwayat Terpakai / Musnah</span><span class="kpi-card__icon">' + ic('inventory', 16) + '</span></div>' +
+            '<div class="kpi-card__top"><span class="kpi-card__label">Riwayat Terpakai / Dibuang</span><span class="kpi-card__icon">' + ic('inventory', 16) + '</span></div>' +
             '<div class="kpi-card__value">' + history.length + '</div>' +
             '<div class="kpi-card__meta">Tercatat otomatis dari transaksi</div>' +
           '</div>' +
@@ -519,7 +524,7 @@
           '<div class="filter-bar">' +
             '<div class="segmented">' +
               '<button type="button" class="segmented__btn' + (_outletStockTab === 'aktif' ? ' is-active' : '') + '" data-action="outlet-stock-tab" data-tab="aktif">Stok Aktif Outlet (' + active.length + ')</button>' +
-              '<button type="button" class="segmented__btn' + (_outletStockTab === 'riwayat' ? ' is-active' : '') + '" data-action="outlet-stock-tab" data-tab="riwayat">Riwayat Terpakai / Musnah (' + history.length + ')</button>' +
+              '<button type="button" class="segmented__btn' + (_outletStockTab === 'riwayat' ? ' is-active' : '') + '" data-action="outlet-stock-tab" data-tab="riwayat">Riwayat Terpakai / Dibuang (' + history.length + ')</button>' +
             '</div>' +
             '<button type="button" class="btn btn--primary btn--sm" data-action="nav-go" data-page="catalog">' + ic('plus', 14) + ' Pesan Bahan Baru</button>' +
           '</div>' +
@@ -538,7 +543,7 @@
                   rows.map(function (b) {
                     var prd = OTW.store.getProductById(b.productId);
                     var dLeft = OTW.utils.daysUntil(b.expiryDate);
-                    var rowCls = b.status === 'aktif' ? (dLeft < 0 ? 'is-row-danger' : (dLeft <= 2 ? 'is-row-warn' : '')) : '';
+                    var rowCls = b.status === 'aktif' ? (dLeft < 0 ? 'is-row-danger' : (dLeft <= warnDays ? 'is-row-warn' : '')) : '';
                     return (
                       '<tr class="' + rowCls + '">' +
                         '<td class="mono fw-700">' + esc(b.batchCode) + '</td>' +
@@ -546,7 +551,7 @@
                         '<td class="mono text-xs">' + esc(b.orderId || '-') + '</td>' +
                         '<td class="mono fw-700">' + b.qty + ' ' + esc(prd ? prd.unit : '') + '</td>' +
                         '<td class="mono">' + esc(OTW.utils.formatDate(b.expiryDate)) + '</td>' +
-                        '<td>' + (b.status === 'aktif' ? OTW.app.expiryBadge(b.expiryDate) : '<span class="badge badge--neutral">' + esc(b.status === 'musnah' ? 'Dimusnahkan' : 'Habis Terpakai') + '</span>') + '</td>' +
+                        '<td>' + (b.status === 'aktif' ? OTW.app.expiryBadge(b.expiryDate, warnDays) : '<span class="badge badge--neutral">' + esc(b.status === 'musnah' ? 'Dibuang' : 'Habis Terpakai') + '</span>') + '</td>' +
                         '<td class="td-right">' +
                           (b.status === 'aktif' ? (
                             '<div class="row-wrap" style="justify-content:flex-end;">' +
@@ -572,7 +577,8 @@
   function renderAlarms(state, outlet, visibleAlarms) {
     var esc = OTW.utils.escapeHtml;
     var ic = OTW.icons.get;
-    var settings = state.alarmSettings;
+    var settings = OTW.store.getAlarmSettings(outlet.id, state);
+    var soundOn = OTW.store.isAlarmSoundEnabled(null, state);
 
     var counts = {
       semua: visibleAlarms.all.length,
@@ -605,24 +611,27 @@
 
           '<div class="card stack-md">' +
             '<div>' +
-              '<h3 class="card__title">Pengaturan Alarm Outlet</h3>' +
-              '<p class="card__desc">Atur bunyi peringatan dan ambang waktu pengingat sesuai kebutuhan outlet Anda.</p>' +
+              '<h3 class="card__title">Pengaturan Ambang Batas &amp; Suara</h3>' +
+              '<p class="card__desc">Pengaturan ini khusus untuk ' + esc(outlet.name) + ' (tidak memengaruhi PT. OTW maupun outlet lain).</p>' +
             '</div>' +
-            '<div class="form-grid-2">' +
-              '<div class="field">' +
-                '<label class="field__label" for="res-exp-days">Batas Peringatan Expired (Hari)</label>' +
-                '<input id="res-exp-days" class="input input--sm mono" type="number" min="1" max="14" value="' + esc(settings.expiryWarnDays) + '" data-action="alarm-setting-expiry" />' +
+            '<form data-submit="alarm-settings-save" class="stack-sm">' +
+              '<div class="form-grid-2">' +
+                '<div class="field">' +
+                  '<label class="field__label" for="res-exp-days">Batas Peringatan Expired (Hari)</label>' +
+                  '<input id="res-exp-days" name="expiryWarnDays" class="input input--sm mono" type="number" min="1" max="14" value="' + esc(settings.expiryWarnDays) + '" required />' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label class="field__label" for="res-sched-min">Pengingat Jadwal (Menit)</label>' +
+                  '<input id="res-sched-min" name="scheduleLeadMinutes" class="input input--sm mono" type="number" min="15" max="240" step="15" value="' + esc(settings.scheduleLeadMinutes) + '" required />' +
+                '</div>' +
               '</div>' +
-              '<div class="field">' +
-                '<label class="field__label" for="res-sched-min">Pengingat Jadwal (Menit)</label>' +
-                '<input id="res-sched-min" class="input input--sm mono" type="number" min="15" max="240" step="15" value="' + esc(settings.scheduleLeadMinutes) + '" data-action="alarm-setting-schedule" />' +
+              '<div class="row-wrap">' +
+                '<button type="submit" class="btn btn--primary btn--sm">' + ic('check', 14) + ' Simpan Pengaturan</button>' +
+                '<button type="button" class="btn btn--sm" data-action="toggle-alarm-sound">' + ic(soundOn ? 'volumeOn' : 'volumeOff', 14) + (soundOn ? ' Suara: AKTIF' : ' Suara: MATI') + '</button>' +
+                '<button type="button" class="btn btn--sm" data-action="test-alarm-sound">' + ic('bellRing', 14) + ' Uji Bunyi</button>' +
+                '<button type="button" class="btn btn--sm btn--ghost" data-action="alarm-clear-dismissals"' + (visibleAlarms.muted.length === 0 ? ' disabled' : '') + '>Tampilkan Ulang Semua</button>' +
               '</div>' +
-            '</div>' +
-            '<div class="row-wrap">' +
-              '<button type="button" class="btn btn--sm" data-action="toggle-alarm-sound">' + ic(settings.soundEnabled !== false ? 'volumeOn' : 'volumeOff', 14) + (settings.soundEnabled !== false ? ' Suara: AKTIF' : ' Suara: MATI') + '</button>' +
-              '<button type="button" class="btn btn--sm" data-action="test-alarm-sound">' + ic('bellRing', 14) + ' Uji Bunyi</button>' +
-              '<button type="button" class="btn btn--sm btn--ghost" data-action="alarm-clear-dismissals"' + (visibleAlarms.muted.length === 0 ? ' disabled' : '') + '>Tampilkan Ulang Semua</button>' +
-            '</div>' +
+            '</form>' +
           '</div>' +
         '</section>' +
 
@@ -793,7 +802,7 @@
       case 'reseller-cancel-order': {
         var oid = target.getAttribute('data-order-id');
         var rCancel = OTW.store.cancelOrder(oid, 'Dibatalkan oleh mitra sebelum pengiriman', 'Mitra Reseller');
-        if (rCancel.ok) OTW.app.toast('Pesanan ' + oid + ' dibatalkan. Stok reservasi dikembalikan ke gudang.', 'warn');
+        if (rCancel.ok) OTW.app.toast('Pesanan ' + oid + ' dibatalkan. Stok yang dikunci dikembalikan ke gudang.', 'warn');
         else OTW.app.toast(rCancel.error, 'danger');
         return true;
       }
@@ -821,7 +830,7 @@
       case 'reseller-dispose-batch': {
         var bidDisp = target.getAttribute('data-batch-id');
         var rd = OTW.store.disposeOutletBatch(bidDisp);
-        if (rd.ok) OTW.app.toast('Batch kedaluwarsa ditandai musnah dan dihapus dari stok aktif.', 'warn');
+        if (rd.ok) OTW.app.toast('Stok expired ditandai dibuang dan dihapus dari stok aktif.', 'warn');
         return true;
       }
       case 'reseller-quick-reorder': {

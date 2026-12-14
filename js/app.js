@@ -67,12 +67,15 @@
     return '<span class="badge ' + cfg.cls + '">' + OTW.utils.escapeHtml(cfg.label) + '</span>';
   }
 
-  function expiryBadge(dateStr) {
+  function expiryBadge(dateStr, warnDaysOverride) {
     var d = OTW.utils.daysUntil(dateStr);
-    if (d < 0) return '<span class="badge badge--danger">Kadaluwarsa (' + Math.abs(d) + ' hr lalu)</span>';
+    var warnDays = warnDaysOverride !== undefined
+      ? Math.max(1, Number(warnDaysOverride) || 2)
+      : (OTW.store && OTW.store.getAlarmSettings ? OTW.store.getAlarmSettings().expiryWarnDays : 2);
+    if (d < 0) return '<span class="badge badge--danger">Expired (' + Math.abs(d) + ' hr lalu)</span>';
     if (d === 0) return '<span class="badge badge--danger">Expired Hari Ini</span>';
-    if (d <= 2) return '<span class="badge badge--warn">Segera Exp (H-' + d + ')</span>';
-    if (d <= 7) return '<span class="badge badge--info">H-' + d + ' hari</span>';
+    if (d <= warnDays) return '<span class="badge badge--warn">Segera Exp (H-' + d + ')</span>';
+    if (d <= Math.max(7, warnDays + 3)) return '<span class="badge badge--info">H-' + d + ' hari</span>';
     return '<span class="badge badge--safe">Aman (' + d + ' hr)</span>';
   }
 
@@ -86,7 +89,7 @@
     if (status === 'dibatalkan') {
       return (
         '<div class="stepper">' +
-          '<div class="stepper__item is-cancel"><div class="stepper__bar"></div><span class="stepper__label">Pesanan Dibatalkan (Reservasi Dikembalikan)</span></div>' +
+          '<div class="stepper__item is-cancel"><div class="stepper__bar"></div><span class="stepper__label">Pesanan Dibatalkan (Stok Dikembalikan)</span></div>' +
         '</div>'
       );
     }
@@ -180,8 +183,8 @@
     if (!_drawerOpen) return '';
     var esc = OTW.utils.escapeHtml;
     var ic = OTW.icons.get;
-    var soundOn = state.alarmSettings.soundEnabled !== false;
-    var canCfg = OTW.store.can('alarm:configure');
+    var soundOn = OTW.store.isAlarmSoundEnabled(null, state);
+    var canManageAlarms = OTW.store.can('alarm:manage');
     var isReseller = state.session && state.session.role === 'reseller';
 
     return (
@@ -232,9 +235,9 @@
                   '<div class="text-xs text-muted mono">' + esc(a.meta || '') + (statusNote ? ' · ' + esc(statusNote) : '') + '</div>' +
                   '<div class="alarm-item__actions">' +
                     '<button type="button" class="btn btn--xs btn--primary" data-action="alarm-primary" data-alarm-id="' + esc(a.id) + '">' + esc(btnLbl) + '</button>' +
-                    (canCfg && !a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-snooze" data-alarm-id="' + esc(a.id) + '">Tunda 30 mnt</button>' : '') +
-                    (canCfg && !a.muted ? '<button type="button" class="btn btn--xs btn--ghost" data-action="alarm-ack" data-alarm-id="' + esc(a.id) + '">Tandai Selesai</button>' : '') +
-                    (canCfg && a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-restore" data-alarm-id="' + esc(a.id) + '">Tampilkan Lagi</button>' : '') +
+                    (canManageAlarms && !a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-snooze" data-alarm-id="' + esc(a.id) + '">Tunda 30 mnt</button>' : '') +
+                    (canManageAlarms && !a.muted ? '<button type="button" class="btn btn--xs btn--ghost" data-action="alarm-ack" data-alarm-id="' + esc(a.id) + '">Tandai Selesai</button>' : '') +
+                    (canManageAlarms && a.muted ? '<button type="button" class="btn btn--xs" data-action="alarm-restore" data-alarm-id="' + esc(a.id) + '">Tampilkan Lagi</button>' : '') +
                   '</div>' +
                 '</div>'
               );
@@ -286,9 +289,10 @@
     var roleMeta = SUBROLE_META[subRole] || SUBROLE_META.admin;
 
     var visibleAlarms = OTW.alarmEngine.getVisibleAlarms(state, session.role, session.outletId);
+    _lastAlarmSignature = visibleAlarms.active.map(function (a) { return a.id; }).join('|');
     var activeAlarmCount = visibleAlarms.active.length;
     var hasCritical = visibleAlarms.criticalActive.length > 0;
-    var soundOn = state.alarmSettings.soundEnabled !== false;
+    var soundOn = OTW.store.isAlarmSoundEnabled(null, state);
 
     var pendingOrdersCount = state.orders.filter(function (o) {
       if (isReseller) {
@@ -490,13 +494,13 @@
         '</table>' +
 
         '<table class="print-doc__table">' +
-          '<thead><tr><th>Bahan Baku</th><th>Qty</th><th>Harga Satuan</th><th>Alokasi Batch FEFO &amp; Expired</th><th>Subtotal</th></tr></thead>' +
+          '<thead><tr><th>Bahan Baku</th><th>Jumlah</th><th>Harga Satuan</th><th>Kode Batch &amp; Tgl Expired</th><th>Subtotal</th></tr></thead>' +
           '<tbody>' +
             order.items.map(function (it) {
               var prd = OTW.store.getProductById(it.productId);
               var allocTxt = (it.allocations && it.allocations.length)
                 ? it.allocations.map(function (a) { return a.batchCode + ' (' + a.qty + ') Exp ' + OTW.utils.formatDate(a.expiryDate); }).join('; ')
-                : 'Menunggu reservasi FEFO';
+                : 'Menunggu konfirmasi Admin';
               return (
                 '<tr>' +
                   '<td>' + esc(prd ? prd.name : it.productId) + '</td>' +
@@ -548,9 +552,9 @@
             '<div class="mono">Omzet Selesai: ' + esc(OTW.utils.formatRupiah(totalRev)) + '</div>' +
           '</div>' +
         '</div>' +
-        '<h3 style="font-size:13px;margin:10px 0 6px;">Ringkasan Persediaan Gudang (FEFO)</h3>' +
+        '<h3 style="font-size:13px;margin:10px 0 6px;">Ringkasan Persediaan Gudang</h3>' +
         '<table class="print-doc__table">' +
-          '<thead><tr><th>SKU</th><th>Bahan Baku</th><th>Fisik</th><th>Reservasi</th><th>Tersedia</th><th>Min</th><th>Exp Terdekat</th></tr></thead>' +
+          '<thead><tr><th>SKU</th><th>Bahan Baku</th><th>Total Stok</th><th>Dipesan</th><th>Siap Pakai</th><th>Min</th><th>Exp Terdekat</th></tr></thead>' +
           '<tbody>' +
             state.products.map(function (p) {
               var sm = OTW.store.getProductStockSummary(p.id);
@@ -712,12 +716,18 @@
         break;
       case 'toggle-alarm-sound': {
         var st = OTW.store.getState();
-        var next = !(st.alarmSettings.soundEnabled !== false);
+        var next = !OTW.store.isAlarmSoundEnabled(null, st);
         OTW.store.updateAlarmSettings({ soundEnabled: next });
         if (next) OTW.alarmAudio.play('warning', true);
-        toast(next ? 'Suara alarm diaktifkan.' : 'Suara alarm dimatikan (mute).');
+        toast(next ? 'Suara alarm diaktifkan untuk akun ini.' : 'Suara alarm dimatikan untuk akun ini.');
         break;
       }
+      case 'goto-min-stock':
+        if (OTW.viewsDistributor && OTW.viewsDistributor.openInventoryTab) {
+          OTW.viewsDistributor.openInventoryTab('produk');
+        }
+        navigate('inventory');
+        break;
       case 'test-alarm-sound':
         OTW.alarmAudio.testSound();
         toast('Memutar bunyi uji alarm sistem OTW Supply.', 'warn');
@@ -794,20 +804,6 @@
       render();
       return;
     }
-    if (action === 'alarm-setting-expiry') {
-      var days = Math.max(1, Math.min(14, Math.floor(Number(target.value) || 2)));
-      var rExp = OTW.store.updateAlarmSettings({ expiryWarnDays: days });
-      if (rExp && rExp.ok === false) toast(rExp.error, 'danger');
-      else toast('Batas peringatan expired diubah ke H-' + days + ' hari.');
-      return;
-    }
-    if (action === 'alarm-setting-schedule') {
-      var mins = Math.max(15, Math.min(240, Math.floor(Number(target.value) || 60)));
-      var rSch = OTW.store.updateAlarmSettings({ scheduleLeadMinutes: mins });
-      if (rSch && rSch.ok === false) toast(rSch.error, 'danger');
-      else toast('Pengingat jadwal diubah ke ' + mins + ' menit sebelumnya.');
-      return;
-    }
 
     if (OTW.viewsReseller && OTW.viewsReseller.handleChange && OTW.viewsReseller.handleChange(action, target, e)) return;
     if (OTW.viewsDistributor && OTW.viewsDistributor.handleChange && OTW.viewsDistributor.handleChange(action, target, e)) return;
@@ -867,6 +863,22 @@
         OTW.viewsAuth.setPassword('');
         OTW.viewsAuth.clearError();
         toast('Masuk sebagai ' + dLogin.account.name + ' (' + dLogin.account.title + ').', 'safe');
+      }
+      return;
+    }
+
+    if (action === 'alarm-settings-save') {
+      var fdAlm = new FormData(form);
+      var rawDays = Number(fdAlm.get('expiryWarnDays'));
+      var rawMins = Number(fdAlm.get('scheduleLeadMinutes'));
+      var resAlm = OTW.store.updateAlarmSettings({
+        expiryWarnDays: isNaN(rawDays) || rawDays <= 0 ? 2 : rawDays,
+        scheduleLeadMinutes: isNaN(rawMins) || rawMins <= 0 ? 60 : rawMins
+      });
+      if (!resAlm.ok) {
+        toast(resAlm.error, 'danger');
+      } else {
+        toast('Pengaturan ambang batas disimpan (Expired H-' + resAlm.settings.expiryWarnDays + ' hari, Jadwal ' + resAlm.settings.scheduleLeadMinutes + ' menit).', 'safe');
       }
       return;
     }

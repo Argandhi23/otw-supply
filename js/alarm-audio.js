@@ -41,7 +41,9 @@
 
   function play(severity, force) {
     var state = OTW.store ? OTW.store.getState() : null;
-    var soundEnabled = !state || !state.alarmSettings || state.alarmSettings.soundEnabled !== false;
+    var soundEnabled = OTW.store && OTW.store.isAlarmSoundEnabled
+      ? OTW.store.isAlarmSoundEnabled(null, state)
+      : (!state || !state.alarmSettings || state.alarmSettings.soundEnabled !== false);
     if (!force && !soundEnabled) return false;
 
     var now = Date.now();

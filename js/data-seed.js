@@ -135,9 +135,9 @@
       email: 'admin@otwmajubersama.id',
       password: 'admin123',
       name: 'Sinta Permata',
-      title: 'Admin Operasional',
+      title: 'Admin Kantor',
       subRole: 'admin',
-      scopeDesc: 'Kelola katalog produk, harga, konfirmasi & reservasi pesanan, serta laporan.'
+      scopeDesc: 'Kelola bahan baku, harga, batas minimum, konfirmasi pesanan, ambang alarm, serta laporan.'
     },
     {
       email: 'gudang@otwmajubersama.id',
@@ -145,7 +145,7 @@
       name: 'Eko Santoso',
       title: 'Petugas Gudang Depo',
       subRole: 'gudang',
-      scopeDesc: 'Catat barang masuk/keluar, batch FEFO & pemusnahan expired, serta serah terima jadwal pickup.'
+      scopeDesc: 'Catat barang masuk/keluar, pantau & buang stok expired, serta serah terima jadwal.'
     },
     {
       email: 'manajemen@otwmajubersama.id',
@@ -153,7 +153,7 @@
       name: 'Budi Hartono',
       title: 'Manajer Operasional',
       subRole: 'manajemen',
-      scopeDesc: 'Pantau persediaan, 15 mitra, kinerja distribusi, serta ekspor/cetak laporan (Read-Only).'
+      scopeDesc: 'Pantau persediaan, 15 mitra, alarm, serta ekspor/cetak laporan (Hanya Lihat).'
     }
   ];
 
@@ -336,7 +336,7 @@
       minStock: 25,
       shelfLifeDays: 2,
       expiryWarnDays: 1,
-      description: 'Tahu putih kedelai murni potongan standar Tahu Go! — wajib simpan dingin & keluar metode FEFO.'
+      description: 'Tahu putih kedelai murni potongan standar Tahu Go! — simpan dingin & keluarkan batch terdekat expired lebih dulu.'
     },
     {
       id: 'prd-tepung',
@@ -543,7 +543,7 @@
         reservedQty: 4,
         receivedDate: todayStr(-20, now),
         expiryDate: dPlus3,
-        supplierNote: 'Batch lama — prioritaskan keluar FEFO',
+        supplierNote: 'Batch lama — keluarkan lebih dulu',
         disposed: false
       },
 
@@ -963,7 +963,7 @@
         batchCode: 'THU-' + tag + '-A1',
         qty: 8,
         actor: 'Admin OTW',
-        note: 'Reservasi FEFO untuk pesanan ORD-2603 (TAHU GO! Depo Surabaya)'
+        note: 'Stok dikunci untuk pesanan ORD-2603 (TAHU GO! Depo Surabaya)'
       },
       {
         id: 'log-03',
@@ -973,7 +973,7 @@
         batchCode: 'CBI-' + tag + '-A1',
         qty: 2,
         actor: 'Admin OTW',
-        note: 'Reservasi FEFO untuk pesanan ORD-2605 (Tahu Go! Pucang Anom)'
+        note: 'Stok dikunci untuk pesanan ORD-2605 (Tahu Go! Pucang Anom)'
       },
       {
         id: 'log-04',
@@ -1007,9 +1007,12 @@
       orders: orders,
       stockLogs: stockLogs,
       alarmSettings: {
-        soundEnabled: true,
-        expiryWarnDays: 2,
-        scheduleLeadMinutes: 60
+        distributor: {
+          expiryWarnDays: 2,
+          scheduleLeadMinutes: 60
+        },
+        outlets: {},
+        soundPrefs: {}
       },
       alarmState: {
         snoozedUntil: {},
